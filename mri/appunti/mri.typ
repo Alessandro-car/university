@@ -2567,4 +2567,18 @@ Un esempio è mostrato nella seguente figura.
 image("images/learning_curve.png", width: 70%),
 caption: [Curva di apprendimento]
 )
-
+= Introduzione a LLM e prompting
+= Recommender Systems
+== Information Overload
+Con il passare del tempo la crescita continua dei dati digitali ha un impatto sull'attività quotidiana degli utenti. Una statistica aggiornata al 2026 calcola che il volume annuo di dati generati nel mondo raggiunge circa 274.4 ZB a fronte di una capacità di storage installata nel 2026 di circa 13 ZB. \
+Questo aumento massiccio di dati, spesso eterogenei e non strutturati, genera il fenomeno dell'*information overload*. A questo si lega il *paradox of choice* di Barry Schwartz, secondo cui un'abbondanza eccessiva di alternative può disorientare e ridurre la soddisfazione nella scelta. Le conseguenze dirette di questo sovraccarico sono la difficoltà di analizzare manualmente volumi così grandi di dati, il tempo richiesto per trovare le informazioni rilevanti e la fatica nell'estrarre insight e prendere buone decisioni. \
+== Information Retrieval, Information Filtering e definizione del problema
+=== Intelligent Information Access
+L'*intelligent information access* riunisce discipline quali _information retrieval, information filtering, user modeling, natural language processing, AI_ e _machine learning_, includendo oggi anche _large language models, AI agents, multimodal information access_ e dimensioni di _responsibile & trustworthy_, per prendere buone decisioni in presenza di _information overload_. \
+Passando dall'_information retrieval_ all'_information filtering_ mira a esporre gli utenti soltanto alle informazioni rilevanti per loro, come filtri sui risultati di ricerca, filtri e-mail basati su profili personali o filtri in e-commerce, indirizzando automaticamente le informazioni di maggior valore in base al modello dell'utente.
+=== Confronto tra IR e IF
+L'_information retrieval_ nasce per un bisogno informativo dinamico e specifico su fonti relativamente stabili e non strutturate, rappresentato da _query_, con l'obiettivo di selezionare gli item rilevanti per la query, un uso _ad hoc_, utenti spesso occasionali o non noti al sistema e un database relativamente statico; l'_information filtering_, invece, risponde a un bisogno stabile e specifico su fonti dinamiche e non strutturate, rappresentato da _profili_, con l'obiettivo di scartare gli item non rilevanti o raccogliere quelli rilevanti, un uso ripetitivo, utenti di lungo periodo e profilati e un database molto grande e dinamico. \
+Nello scenario attuale anche l'_information retrieval_ presenta uso ripetitivo, utenti di lungo periodo e profilati e datbase molto grandi e dinamici, pur restando ambiti strettamente collegati e orientati allo stesso fine di ottimizare l'accesso a fonti non strutturate.
+=== Applicazioni odierne e casi d'uso commerciali
+Tra i sistemi pioneristici compaiono *Grundy* e *Tapestry* (uso del _collaborative filtering_ per ordinare i messaggi di posta elettronica in base ai comportamenti e agli interessi dell'utente). Tra gli esempi odierni di _information filtering_ e _recommender systems_ vengono indicati i *filtri antispam* (che filtrano e-mail indesiderate tramite parole chiave, reputazione del mittente e pattern di _machine learning_), i *feed personalizzati* di notizie e social (che filtrano e ordinano contenuti in base a interessi, _engagement_ e connessioni) e le *raccomandazioni di prodotti e contenuti*. \
+=
