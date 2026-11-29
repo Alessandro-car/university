@@ -2580,5 +2580,44 @@ Passando dall'_information retrieval_ all'_information filtering_ mira a esporre
 L'_information retrieval_ nasce per un bisogno informativo dinamico e specifico su fonti relativamente stabili e non strutturate, rappresentato da _query_, con l'obiettivo di selezionare gli item rilevanti per la query, un uso _ad hoc_, utenti spesso occasionali o non noti al sistema e un database relativamente statico; l'_information filtering_, invece, risponde a un bisogno stabile e specifico su fonti dinamiche e non strutturate, rappresentato da _profili_, con l'obiettivo di scartare gli item non rilevanti o raccogliere quelli rilevanti, un uso ripetitivo, utenti di lungo periodo e profilati e un database molto grande e dinamico. \
 Nello scenario attuale anche l'_information retrieval_ presenta uso ripetitivo, utenti di lungo periodo e profilati e datbase molto grandi e dinamici, pur restando ambiti strettamente collegati e orientati allo stesso fine di ottimizare l'accesso a fonti non strutturate.
 === Applicazioni odierne e casi d'uso commerciali
-Tra i sistemi pioneristici compaiono *Grundy* e *Tapestry* (uso del _collaborative filtering_ per ordinare i messaggi di posta elettronica in base ai comportamenti e agli interessi dell'utente). Tra gli esempi odierni di _information filtering_ e _recommender systems_ vengono indicati i *filtri antispam* (che filtrano e-mail indesiderate tramite parole chiave, reputazione del mittente e pattern di _machine learning_), i *feed personalizzati* di notizie e social (che filtrano e ordinano contenuti in base a interessi, _engagement_ e connessioni) e le *raccomandazioni di prodotti e contenuti*. \
-=
+Tra i sistemi pioneristici compaiono *Grundy* e *Tapestry* (uso del _collaborative filtering_ per ordinare i messaggi di posta elettronica in base ai comportamenti e agli interessi dell'utente). Tra gli esempi odierni di _information filtering_ e _recommender systems_ vengono indicati i *filtri antispam* (che filtrano e-mail indesiderate tramite parole chiave, reputazione del mittente e pattern di _machine learning_), i *feed personalizzati* di notizie e social (che filtrano e ordinano contenuti in base a interessi, _engagement_ e connessioni) e le *raccomandazioni di prodotti e contenuti*.
+=== Formulazione del problema, passaggio al ranking e prospettive di valore
+Secondo la definizione di Burke, i _recommender systems_ guidano l'utente in modo personalizzato verso oggetti interessanti o utili in un ampio spazio di opzioni. Secondo la definiziione di Kangas, i recommender systems evidenziano i suggerimenti personalizzati ottenuti abbinando gli item a profili o gruppi di utenti. Nella formulazione più comune, il problema viene ricondotto alla stima delle valutazioni per gli item non ancora visti o valutati da un utente. \
+Più formalmente, dato un insieme di utenti $U = brace.l u_1, dots, u_M brace.r$ e un insieme di item $X = brace.l x_1, dots, x_N brace.r$, si mira a stimare una funzione di utilità $f: U times X -> R$ per predire quanto un utente apprezzerà un item sconosciuto e raccomandare per ciascun utente $u in U$ l'item $x'_u = "argmax"_(x in X)f(u, x)$. \
+==== Passaggio dal rating prediction al ranking
+Agli utenti, spesso, interessa cosa scegliere più che il numero esatto di stelle assegnato, specie per item poco rilevanti, previsioni accurate dei voti non garantiscono necessariamente buone raccomandazioni o l'ordinamento migliore, e i sistemi reali presentano tipicamente liste *Top-N*. Nel valutare quando un suggerimento sia buono, si contrappongono e si bilanciano la *prospettiva dell'utente*, orientata a soddisfazione, novità, diversità e a massimizzare rilevanza, piacere e scoperta, e la *prospettiva del provider*, orientata a massimizzare profitto, _engagement, retention_ ed _fairness_, ricercando un bilanciamento ottimale tra _user value_ e _business value_.
+== Architettura e tassonomia dei Recommnder Systems
+Un _recommender system_ elabora *dati utente* (profilo come età, località e interessil rating/feedback come like, valutazioni e recensioni; acquisti passati; comportamenti come valutazioni, click e tempo trascorso) e *dati del catalogo item* (ad esempio libri, abbigliamento, elettronica, film, descritti tramite metadati come categoria, brand e descrizione, caratteristiche di contenuto come testo, immagini e attributi, e popolarità come numero di visualizzazioni o acquisti), impara le preferenze dell'utente, analizza le caratteristiche degli item, predice la rilevanza, ordina gli item e seleziona le raccomandazioni *Top-N*.
+=== Paradigmi, modelli e approcci trasversali
+La tassonomia degli algoritmi distingue anzitutto tra metodi *non-personalized* e *personalized*. Gli algoritmi personalizzati si leggono lungo due dimensioni complementari: il *paradigma* di produzione della raccomandazione, _memory-based_, che non apprende un modello ma usa direttamente i dati osservati e la similarità, oppure _model-based_, che apprende un modello parametrico dei dati per predire le preferenze, e il *modello di raccomandazione*, articolati in *collaborative filtering* (basato su interazioni utente-item e dati della comunità), *content-based* (basato su caratteristiche di item o utenti) e *hybrid* (combinazione di più input, modelli di conoscenza e meccanismi, con evoluzioni _knowledge-aware_ anche multimodali). A questi si affiancano approcci trasversali quali _sequential / session-based (Transformers), context-aware, multimodal_ e _lim-enhanced / generative_.
+== Collaborative Filtering
+=== Principio di base e intuizione del User-Based CF
+Approfondendo il *collaborative filtering (CF)*, il principio di fondo è ricorrere alla \"_wisdom of the crows_\". Le lettere di raccomandazione o le recensioni che gli utenti esprimano valutazioni implicitamente o esplicitamanete e che chi ha avuto gusti simili in passati avrà gusti simili in futuro. Un esempio è il seguente.
+#figure(
+image("images/cf.png", width: 70%),
+)
+Questo esempio evidenzia come utenti con preferenze comuni (ad esempio _User 2_ e _User 4_ che condividono l'apprezzamento per _item 3_ e _item 4_) portino a individuare potenziali raccomandazioni. \
+Gli approcci di _pure CF_ prendono in ingresso esclusivamente una matrice di rating utente-item e producono una previsione numerica del gradimento o una lista *top-N*. \
+Nel *user-based collaborative filtering* (o _user-based nearest-neighbor CF_), dato un utente attivo come _Alice_ e un item non ancora visto o valutato come _item 5_ (su una matrice con _Alice_ e _User 1 - User 4_ valutati su _item 1 - item 5_), si cercano i vicini con gusti simili che hanno valutato l'item target e si stima la preferenza dell'utente attivo (assumendo stabilità e coerenza delle preferenze nel tempo). Le domande centrali riguardano come misurare la similarità, quanti vicini considerare e come generare la predizione. Un esempio è rappresentato nella seguente tabella.
+#let rows = (
+  ("Alice", "5", "3", "4", "4", "?"),
+  ("User1", "3", "1", "2", "3", "3"),
+  ("User2", "4", "3", "4", "3", "5"),
+  ("User3", "3", "3", "1", "5", "4"),
+  ("User4", "1", "5", "5", "2", "1"),
+)
+
+#align(center)[
+  #table(
+    columns: (auto, 1fr, 1fr, 1fr, 1fr, 1fr),
+    align: center + horizon,
+    inset: (x: 10pt, y: 6pt),
+    stroke: 0.5pt,
+    table.header([], [*Item1*], [*Item2*], [*Item3*], [*Item4*], [*Item5*]),
+    table.hline(stroke: 1.5pt),
+    ..rows.at(0).map(v => [#v]),
+    table.hline(stroke: 1.5pt),
+    ..rows.slice(1).flatten().map(v => [#v]),
+  )
+]
+
