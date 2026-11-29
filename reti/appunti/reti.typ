@@ -16,6 +16,9 @@
 
 = Reti di calcolatori e Internet
 == Storia di Internet
+La storia di Internet nasce nel contesto della Guerra fredda e della corsa allo spazio  per consentire la condivisione di risorse tra computer. Si basa sulla *commutazione di pacchetto*, sul primo commutatore *IMP*, sul protocollo *NCP* e sulle specifiche pubbliche *RFC*. Il primo nodo ARPAnet entra in funzione all'UCLA nel settembre 1969 e il primo tentativo di `LOGIN` remoto verso SRI avviene il 29 ottobre 1969. \
+Per collegare reti eterogenee viene sviluppato il protocollo *TCP*, poi distinto in *TCP* e *IP*. Nel 1983 ARPAnet si scinde in *MILnet* e *ARPAnet*, mentre si affermano *SMTP, DNS* e *FTP*. \
+Nel 1989 Tim Berners-Lee propone al CERN un sistema ipermediale basato su *HTTP, HTML* e *URI*. Nel 1993 nasce *Mosaic*, seguito da *Netscape Navigator, Yahoo, Lycos, AltaVista* e *Internet Explorer*, fino all'infrastruttura globale moderna fatta di cavi sottomarini e miliardi di utenti.
 == Gli "ingranaggi" di Internet
 Internet è una rete di calcolatori che interconnette miliardi di dispositivi di calcolo (e, con l'*Internet of Things*, anche dispositivi connessi come TV, console, automobili, sensori ed elettrodomestici). Tutti questi dispositivi ai confini della rete sono detti *sistemi periferici* (_end systems_) oppure *host* (quando ospitano applicazioni come browser o client di posta) e si distinguono in *client* (che richiedono servizi) e *server* (che erogano servizi). La rete funge da infrastruttura che fornisce *canali logici* ai processi applicativi, nascondendo la complessità sottostante.
 
