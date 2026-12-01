@@ -524,7 +524,7 @@ Il valore raccomandato per $alpha$ è 0.125. \
 Si noti che `EstimatedRTT` è una media ponderata dei valori `SampleRTT`. Tale media attribuisce maggiore importanza ai campioni recenti rispetto a quelli vecchi. In statistica, tale media è detta *media mobile esponenziale ponderata* (EWMA, Exponential Weighted Moving Average). \
 Oltre ad avere una stima di RTT è importante possedere una misura della sua variabilità. La variazione è denotata con `DevRTT` e calcolata come:
 $
-"DevRTT" = (1 - beta) times "DevRTT" + beta dot.c bar "SampleRTT" - "EstimatedRTT" bar
+"DevRTT" = (1 - beta) times "DevRTT" + beta abs("SampleRTT" - "EstimatedRTT")
 $
 Il valore suggerito per $beta$ è 0.25s.
 ==== Impostazione e gestione del timeout di ritrasmissione
