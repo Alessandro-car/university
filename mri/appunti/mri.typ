@@ -2620,4 +2620,5 @@ Nel *user-based collaborative filtering* (o _user-based nearest-neighbor CF_), d
     ..rows.slice(1).flatten().map(v => [#v]),
   )
 ]
+=== Misure di similarità tra utenti ed esempi di calcolo
 
