@@ -1995,9 +1995,9 @@ image("images/firewall.png", width: 70%),
 caption: [Firewall piazzato tra la rete amministrata e il mondo esterno.]
 )
 Un'organizzazione tipicamente dispone di un router gateway che collega la propria rete interna al proprio ISP. Tutto il traffico in uscita e in entrata dalla rete passa attraverso questo router, ed è proprio presso questo router che avviene il *filtraggio dei pacchetti*. Un filtro di pacchetti esamina ciascun datagramma singolarmente, determinando se può essere inoltrato o scartato in base a regole specifiche stabilite dall'amministratore. Le decisioni di filtraggio si basano tipicamente su:
-- Indirizzo IP sorgente o di di destinazione.
+- Indirizzo IP sorgente o di destinazione.
 - Tipo di protocollo nel campo del datagramma.
-- Porta sorgente e di destinazione TCP o UDP.
+- Porta sorgente e destinazione TCP o UDP.
 - Bit di flag TCP.
 - Tipo di messaggio ICMP.
 - Regole diverse per i datagrammi in uscita e in entrata dalla rete.
@@ -2058,7 +2058,7 @@ I sistemi IDS sono classificati come *sistemi basati su firme* o *sistemi basati
 === Contromisure e principi di progettazione sicura
 Tra le contromisure e linee guida per la prevenzione dei problemi rientrano aggiornamenti frequenti del software, monitoraggio tramite log, chiusura dei processi in ascolto che non servono, politica di accessi autorizzati alle risorse, politica di gestione delle password, non operare quando non serve con diritti di root, oltre all'uso di antivirus, strumenti crittografici, firewall e IDS.
 
-Poiché non esiste un metodo che escluda yutti i rischi, la progettazione sicura si basa su principi condivisi:
+Poiché non esiste un metodo che escluda tutti i rischi, la progettazione sicura si basa su principi condivisi:
 - _Economia dei meccanismi_: progetti semplici, più facili da verificare;
 - _Fail-safe defaults_: per default l'accesso è negato;
 - _Mediazione completa_: ogni accesso è controllato;
@@ -2071,3 +2071,249 @@ Poiché non esiste un metodo che escluda yutti i rischi, la progettazione sicura
 - _Incapsulamento_: le parti interne sono accessibili solo tramite interfacce stabilite;
 - _Modularità_: i meccanismi si possono sostituire (es. una libreria crittografica);
 - _Difesa a strati (layering)_: più linee di difesa, se una cade restano le altre.
+
+== Principi di crittografia
+La *crittografia* è il procedimento di cifratura e decifratura dei messaggi basato su funzioni parametriche. I componenti fondamentali sono:
+- *Testo in chiaro* (_plaintext_): il messaggio originario.
+- *Algoritmo di cifratura*: effettua sostituzioni e trasformazioni sul testo in chiaro.
+- *Testo cifrato* (_ciphertext_): l'output dell'algoritmo di cifratura da trasmettere sul canale, inintelligibile a un intruso.
+- *Algoritmo di decifratura*: esegue il lavoro inverso dell'algoritmo di cifratura.
+- *Chiave*: parametro dell'algoritmo di cifratura o decifratura.
+
+La sicurezza della cifratura dipende dalla segretezza della *chiave* piuttosto che dalla segretezza dell'algoritmo. Consideriamo la seguente figura:
+#figure(
+  image("images/crypto.png", width: 70%),
+  caption: [Componenti crittografici]
+) <fig:crypto>
+Nella figura, Alice fornisce una *chiave*, $K_A$, all'algoritmo di cifratura insieme al testo in chiaro $m$, producendo il testo cifrato $K_A(m)$. Bob utilizza la chiave $K_B$ e l'algoritmo di decifratura per recuperare il testo in chiaro $m = K_B(K_A(m))$.
+
+=== Crittoanalisi e sicurezza computazionale
+La *crittoanalisi* è il processo con cui si tenta di risalire al testo in chiaro o alla chiave usata, mediante diversi attacchi a seconda delle informazioni a disposizione dell'intruso. Un algoritmo di cifratura è progettato per resistere anche ad attacchi basati su testo in chiaro conosciuto; per scoprire la chiave occorre provare tutte le chiavi possibili (*attacco a forza bruta*). \
+Un sistema di cifratura è *computazionalmente sicuro* se:
+- il costo per violare il cifrario supera il valore dell'informazione cifrata; oppure
+- il tempo richiesto per violare il cifrario supera l'arco temporale in cui l'informazione è utile.
+
+#table(
+  columns: 4,
+  align: center + horizon,
+  inset: (x: 8pt, y: 5pt),
+  stroke: (x, y) => (top: 0.5pt),
+  table.header([*Chiave (bit)*], [*Numero di chiavi*], [*Tempo medio a $10^(12)$ chiavi/s ($approx 10$ GPU)*], [*Tempo medio a $10^(13)$ chiavi/s ($approx 100$ GPU)*]),
+  [32], [$2^(32) = 4,3 times 10^9$], [2,15 ms], [0,21 ms],
+  [56], [$2^(56) = 7,2 times 10^(16)$], [10 ore], [1 ora],
+  [128], [$2^(128) = 3,4 times 10^(38)$], [$5,4 times 10^(18)$ anni], [$5,4 times 10^(17)$ anni],
+  [168], [$2^(168) = 3,7 times 10^(50)$], [$5,9 times 10^(30)$ anni], [$5,9 times 10^(29)$ anni],
+  [256], [$2^(256) = 1,2 times 10^(77)$], [$1,8 times 10^(57)$ anni], [$1,8 times 10^(56)$ anni],
+  table.hline(),
+)
+
+*Approfondimento — One-time pad*: è l'unico cifrario *incondizionatamente sicuro* (non violabile qualunque siano le risorse dell'attaccante), a condizione che la chiave sia veramente casuale, lunga quanto il testo in chiaro e usata una sola volta; il testo cifrato non contiene alcuna informazione sul testo in chiaro. È poco pratico perché richiede di generare e distribuire in modo sicuro una chiave nuova lunga quanto ogni messaggio. Tutti gli altri cifrari sono al più computazionalmente sicuri.
+
+=== Classificazione dei sistemi crittografici
+I sistemi crittografici si classificano in base a:
+- *Tipo di operazioni*:
+  - *Sostituzione*: ogni elemento del testo in chiaro è trasformato in un altro elemento.
+  - *Trasposizione*: gli elementi del testo in chiaro sono riorganizzati (es. *cifrario a staccionata*, come su `PIANTARE IL CAMPO DIETRO LA COLLINA`).
+- *Numero di chiavi (distinte) utilizzate*:
+  - *Chiave singola* (crittografia a chiave simmetrica o a chiave segreta): le chiavi di mittente e destinatario sono identiche.
+  - *Due chiavi* (crittografia a chiave asimmetrica o a chiave pubblica): la chiave di cifratura è pubblica, la chiave di decifratura è privata.
+- *Modo in cui il testo in chiaro è elaborato*:
+  - *Cifrario a blocchi*: elabora in blocchi di dimensione fissa.
+  - *Cifrario a flusso*: elabora il testo un elemento alla volta (bit, byte o carattere), in modo continuo.
+
+=== Crittografia a chiave simmetrica
+Mittente e destinatario condividono una chiave segreta, lasciando aperto il problema di come concordarla (*problema della distribuzione delle chiavi*).
+- *Cifrario di Cesare*: cifrario a flusso per sostituzione con chiave singola $k$ ($1 <= k <= 25$), che sposta ogni lettera di $k$ posizioni nell'alfabeto. È molto debole perché le chiavi possibili sono solo 25.
+- *Cifrario monoalfabetico*: cifrario a flusso per sostituzione con chiave singola (uno dei $26!$ pattern di sostituzione monoalfabetici). È soggetto all'analisi statistica sul testo in chiaro.
+- *Cifrario polialfabetico*: cifrario a flusso per sostituzione che applica più cifrari monoalfabetici secondo un pattern (ad esempio due cifrari di Cesare con $k=5$ e $k=19$ secondo il pattern `C1, C2, C2, C1, C2`), così la stessa lettera in posizioni diverse può essere cifrata in modo diverso.
+
+==== Cifrari a blocchi e a flusso
+In un *cifrario a blocchi*, il messaggio da cifrare è processato in blocchi di $k$ bit tramite una tabella di mapping 1 a 1 con una delle possibili sostituzioni.
+#esempio[
+Supponiamo $k=3$. Una possibile mappatura è la seguente:
+#let rows = (
+  ("000", "110", "100", "011"),
+  ("001", "111", "101", "010"),
+  ("010", "101", "110", "000"),
+  ("011", "100", "111", "001"),
+)
+
+#align(center)[
+  #table(
+    columns: 4,
+    align: center + horizon,
+    inset: (x: 2em, y: 5pt),
+    stroke: (x, y) => (top: 0.5pt),
+    table.header([input], [output], [input], [output]),
+    ..rows.flatten().map(v => [#v]),
+    table.hline(),
+  )
+]
+Il messaggio `010110001111` viene cifrato in `101000111001`. Per $k=3$ ci sono $2^3$ input e $8!$ possibili sostituzioni. Per $k$ grande (es. $k=64$) è impraticabile mantenere in memoria una tabella di $2^k$ righe (su $(2^k)!$ tabelle possibili).
+]
+Per ovviare al problema si usano funzioni, come nell'esempio con blocco da 64 bit suddiviso in 8 chunk da 8 bit, elaborati tramite tabelle di mapping $T_1, dots, T_8$, riassemblati e rimescolati da uno _scrambler_ a 64 bit per $n$ round:
+#figure(
+  image("images/block,.png", width: 70%),
+  caption: [Un esempio di cifrario a blocchi]
+)
+
+*Approfondimento — Confusione e diffusione*: il cifrario a blocchi ideale non è praticabile e si approssima combinando operazioni semplici (alternando sostituzioni e permutazioni per più round) secondo i principi di Shannon:
+- *Diffusione*: ogni bit del testo in chiaro influenza molti bit del testo cifrato, disperdendo la struttura statistica del testo in chiaro.
+- *Confusione*: ogni bit del testo cifrato dipende da molti bit della chiave in modo complesso, rendendo difficile risalire alla chiave.
+- *Effetto valanga*: cambiare un bit del testo in chiaro o della chiave cambia circa metà dei bit del testo cifrato.
+
+*Struttura di Feistel*: struttura generale di molti cifrari a blocchi (es. DES). Il blocco è diviso in due metà $L$ e $R$, elaborate per $n$ round: in ogni round $L_i = R_(i-1)$ e $R_i = L_(i-1) xor F(R_(i-1), K_i)$, dove $F$ è la funzione di round e $K_i$ la sottochiave del round $i$. La decifratura usa lo stesso algoritmo con le sottochiavi in ordine inverso, senza che $F$ debba essere invertibile; la robustezza dipende dal numero di round, dalla funzione $F$ e dall'algoritmo di generazione delle sottochiavi.
+
+Principali algoritmi a chiave simmetrica:
+- *DES (_Data Encryption Standard_)*: primo standard federale USA (NBS/NIST, 1977), oggi obsoleto e ritirato nel 2005; blocchi da 64 bit, chiave da 56 bit, struttura di Feistel con permutazione iniziale, 16 round e permutazione finale. Forzato dalla macchina _Deep Crack_ dell'EFF in circa 56 ore (1998) e violato per ricerca esaustiva in meno di un giorno (1999).
+- *Triple DES (TDEA)*: soluzione transitoria con tre chiavi (168 bit nominali, circa 112 effettivi) e tre esecuzioni di DES (cifra-decifra-cifra: $C = E_(K_3)[D_(K_2)[E_(K_1)[P]]]$). Dal 2024 il NIST lo ammette solo per decifrare dati esistenti.
+- *AES (_Advanced Encryption Standard_)*: algoritmo di Rijndael selezionato dal NIST nel 2000 (FIPS 197, 2001) come sostituto di DES e 3DES; non usa struttura di Feistel, opera su blocchi a 128 bit con chiavi a 128, 192 o 256 bit (10, 12 o 14 round) e dispone di istruzioni hardware dedicate nei processori. Un'alternativa diffusa, efficiente anche in software, è *ChaCha20*.
+- *Cifrari a flusso*: cifrano il testo un byte (o un bit) alla volta ($c_i = m_i xor k_i$) tramite un generatore pseudocasuale di _key stream_ inizializzato con la chiave. *RC4* è oggi vietato in TLS (RFC 7465); *ChaCha20* è usato in TLS 1.3, SSH e WireGuard.
+
+=== Crittografia a chiave pubblica
+Nella crittografia a chiave pubblica, le chiavi di cifratura e decifratura sono diverse, mittente e destinatario non condividono una chiave segreta, la chiave di cifratura pubblica è nota a tutti e la chiave di decifratura privata è nota solo al destinatario.
+#figure(
+  image("images/public_key.png", width: 70%),
+  caption: [Crittografia a chiave pubblica]
+)
+Alice calcola $K_B^+(m)$ usando la chiave pubblica di Bob, mentre Bob decifra calcolando $m = K_B^-(K_B^+(m))$. Poiché la chiave pubblica di Bob è pubblica, chiunque può inviare un messaggio cifrato a Bob. \
+Requisiti della crittografia a chiave pubblica:
+- è computazionalmente facile generare una coppia di chiavi $(K_B^+, K_B^-)$, cifrare e decifrare tale che $K_B^-(K_B^+(m)) = m$;
+- data $K_B^+$, deve essere computazionalmente improponibile determinare $K_B^-$;
+- data $K_B^+$ e il testo cifrato $c$, deve essere computazionalmente improponibile ricostruire il messaggio originario $m$;
+- ciascuna delle due chiavi può essere utilizzata per la cifratura, usando l'altra per la decifratura (proprietà valida per RSA): $K_B^-(K_B^+(m)) = m = K_B^+(K_B^-(m))$.
+
+==== RSA
+Ideato da Ron Rivest, Adi Shamir e Len Adleman al MIT nel 1977, *RSA* è l'algoritmo a chiave pubblica più diffuso e si basa sul fatto che la scomposizione in fattori di numeri molto grandi è computazionalmente molto onerosa. Oggi si raccomandano chiavi di almeno 2048 bit (1024 bit non sono più ammessi dal NIST dal 2013). \
+Proprietà di aritmetica modulare:
+$
+  [(a mod n) + (b mod n)] mod n &= (a + b) mod n \
+  [(a mod n) - (b mod n)] mod n &= (a - b) mod n \
+  [(a mod n) dot.c (b mod n)] mod n &= (a dot.c b) mod n
+$
+da cui segue $(a mod n)^d mod n = a^d mod n$. \
+Generazione delle chiavi da parte di Bob:
++ Scegliere due numeri primi di valore elevato $p$ e $q$ (si raccomanda che $p q$ sia di almeno 2048 bit).
++ Calcolare $n = p q$ e $z = (p - 1)(q - 1)$, dove $z$ è la funzione di Eulero di $n$.
++ Scegliere $e$ (con $e < n$) tale che non abbia fattori in comune con $z$ ($e$ e $z$ sono relativamente primi).
++ Trovare $d$ tale che $e d - 1$ sia esattamente divisibile per $z$, ossia $(e d - 1) mod z = 0$, ovvero $e d mod z = 1$.
++ Chiave pubblica: $K_B^+ = (e, n)$; chiave privata: $K_B^- = (d, n)$.
+
+Cifratura (per testo in chiaro $m < n$): $c = m^e mod n$. Decifratura: $m = c^d mod n = (m^e mod n)^d mod n$.
+#esempio[
+Con $p=5$ e $q=7$: $n=35$, $z=24$; scegliendo $e=5$ e $d=29$ ($5 times 29 = 145$, $144 = 6 times 24$), si ha $K_B^+ = (5, 35)$ e $K_B^- = (29, 35)$. Con $m=12$, $m^e = 248832$, $c = 12^5 mod 35 = 17$; decifrando $17^(29) mod 35$ si riottiene $m=12$.
+]
+
+==== Chiavi di sessione, Diffie-Hellman, PFS, ECC e post-quantum
+Poiché la crittografia a chiave pubblica è troppo costosa per cifrare testi lunghi, viene in genere utilizzata per cifrare una *chiave di sessione* simmetrica $K_S$ tramite $c = (K_S)^e mod n$.
+- *Scambio di chiavi Diffie-Hellman*: proposto da Diffie e Hellman nel 1976 (primo algoritmo a chiave pubblica), permette a due parti di concordare una chiave segreta su un canale pubblico senza cifrare messaggi. Si basa sulla difficoltà del *logaritmo discreto*: dati un primo $q$ e una radice primitiva $a$ di $q$ (le cui potenze $a^1, dots, a^(q-1) mod q$ generano tutti gli interi da $1$ a $q-1$), calcolare $y = a^x mod q$ è facile, mentre trovare $x$ dato $y$ è computazionalmente impraticabile per $q$ grande. È usato in TLS, IPsec (IKE) e SSH.
+- *Perfect forward secrecy (PFS)*: la compromissione di una chiave privata a lungo termine non deve permettere di decifrare sessioni passate. Senza PFS (trasporto della chiave con RSA), chi ha registrato il traffico e poi ottiene la chiave privata decifra tutte le sessioni. Con PFS (*Diffie-Hellman Effimero*, DHE/ECDHE), per ogni sessione si generano chiavi DH nuove distrutte a fine sessione e la chiave privata del server serve solo a firmare i valori DH inviati. TLS 1.3 rende la PFS obbligatoria nell'handshake completo.
+- *Crittografia a curve ellittiche (ECC)*: basata sull'aritmetica dei punti di una curva ellittica, offre la stessa sicurezza di RSA e DH con chiavi molto più corte (NIST SP 800-57: sicurezza simmetrica a 128 bit richiede 3072 bit RSA/DH ma solo 256 bit ECC; 256 bit simmetrici richiedono 15360 bit RSA/DH ma solo 512 bit ECC), con handshake più veloci, meno calcolo e meno energia. Si usa per scambio chiavi (ECDHE) e firma digitale (ECDSA, Ed25519) in TLS 1.3, SSH, Signal e WireGuard.
+- *Crittografia post-quantum*: un computer quantistico potente romperebbe RSA, DH ed ECC in tempo polinomiale (algoritmo di Shor), mentre la crittografia simmetrica resiste (AES-256 mantiene circa 128 bit di sicurezza contro l'algoritmo di Grover). A fronte della minaccia _"harvest now, decrypt later"_, il NIST ha introdotto nel 2024 nuovi standard per scambio di chiavi e firma digitale.
+
+== Integrità dei messaggi e firme digitali
+=== Funzioni hash crittografiche
+Una *funzione hash* prende in input un messaggio $m$ di lunghezza variabile e produce una stringa di lunghezza fissa $h = H(m)$, detta *hash value* o *message digest*.
+#figure(
+  image("images/hash.png", width: 70%),
+  caption: [Funzione hash]
+)
+Una funzione hash crittografica è sicura se:
+- è *libera da collisioni*: è computazionalmente impraticabile trovare due messaggi diversi $x != y$ tali che $H(x) = H(y)$;
+- è *unidirezionale*: dato $h$, è computazionalmente impraticabile trovare un $x$ tale che $H(x) = h$.
+
+Una funzione hash non crittografica come l'*Internet checksum* crea sintesi di lunghezza fissa (16 bit) ed è molti-a-uno, ma non è sicura: è facile trovare messaggi diversi con lo stesso checksum (ad esempio `IOU100.99BOB` e `IOU900.19BOB`). \
+Confronto tra algoritmi:
+- *MD5* (Ron Rivest, RFC 1321): blocchi da 512 bit, digest da 128 bit; violato con collisioni pratiche dal 2004.
+- *SHA-1* (_Secure Hash Algorithm_, NIST FIPS PUB 180-1): blocchi da 512 bit, digest da 160 bit; anch'esso violato (_SHAttered_, 2017); oggi si usano *SHA-2* e *SHA-3*.
+
+=== Codice di autenticazione dei messaggi (MAC) e HMAC
+Il *MAC* (*Message Authentication Code*) è un valore da allegare al messaggio per verificare contemporaneamente autenticità e integrità del messaggio tramite uno *shared secret* (chiave di autenticazione) $s$:
++ Alice calcola $H(m + s)$ e invia $(m, H(m + s))$.
++ Bob, conoscendo $s$, calcola $H(m + s)$ su $m$ e lo confronta con il valore ricevuto.
+
+*HMAC* (RFC 2104) è lo standard per costruire un MAC da una qualunque funzione hash crittografica (es. SHA-256) e applica l'algoritmo di hash due volte.
+
+=== Firme digitali
+Il mittente firma un messaggio con la propria chiave privata applicando un algoritmo di cifratura a chiave pubblica ($K_B^-(m)$). La firma è verificabile e non falsificabile, garantendo il *non ripudio* (integrità e autenticità). \
+Requisiti della firma digitale:
+- deve dipendere dal messaggio firmato;
+- deve usare un'informazione nota solo al firmatario;
+- deve essere facile da generare e da verificare;
+- deve essere computazionalmente improponibile falsificarla (costruendo un nuovo messaggio per una firma esistente o una firma fraudolenta per un messaggio esistente);
+- deve essere verificabile da terzi per risolvere controversie.
+
+Per efficienza, si firma l'hash del messaggio: $K_B^-(H(m))$.
+#figure(
+  image("images/firma_digitale.png", width: 70%),
+  caption: [Inviare un messaggio firmato digitalmente]
+)
+In ricezione, si applica la chiave pubblica $K_B^+$ all'hash firmato per riottenere $H(m)$ e si confronta con l'hash calcolato sul messaggio ricevuto.
+#figure(
+  image("images/verifica_firma.png", width: 70%),
+  caption: [Verificare un messaggio firmato]
+)
+
+==== Certificazione della chiave pubblica, X.509, catene e revoca
+Se un attaccante (Trudy) fa passare la propria chiave pubblica $K_T^+$ per quella di Bob, può falsificare messaggi a nome di Bob. Un'*Autorità di Certificazione (CA)* valida l'identità ed emette un *certificato* contenente la chiave pubblica firmata digitalmente con la chiave privata della CA ($K_("CA")^-$); chi riceve il certificato verifica la firma usando $K_("CA")^+$. \
+I *certificati X.509 (versione 3)* sono il formato standard per TLS, S/MIME e IPsec (numero di serie, algoritmo di firma, _Issuer Name_, periodo di validità _not before_ / _not after_, _Subject Name_ e _Subject's public key info_, estensioni e firma della CA). \
+Le CA sono organizzate in *catene di certificazione* gerarchiche: *CA radice* (autofirmata, preinstallata in OS/browser), *CA intermedie* e certificati dei server (es. `CA radice -> CA intermedia -> www.uniba.it`). \
+Per la revoca prima della scadenza si usano:
+- *CRL* (_Certificate Revocation List_): elenco firmato di certificati revocati, pubblicato periodicamente dalla CA (può essere grande e non aggiornato);
+- *OCSP* (_Online Certificate Status Protocol_, RFC 6960): il client chiede lo stato di un singolo certificato (risposta firmata: _good_, _revoked_ o _unknown_); con *OCSP stapling* il server allega all'handshake TLS una risposta OCSP recente.
+
+== Autenticazione
+L'*autenticazione* (RFC 4949) verifica l'identità dichiarata da un utente, un'applicazione o un apparato di rete in due passi: *identificazione* e *verifica*. \
+I *fattori di autenticazione* sono:
+- *qualcosa che so* (password, PIN);
+- *qualcosa che possiedo* (smart card, token, smartphone);
+- *qualcosa che sono* — biometria statica (impronta, volto, iride);
+- *qualcosa che faccio* — biometria dinamica (voce, ritmo di battitura).
+L'*autenticazione a più fattori (MFA)* combina fattori di tipo diverso.
+
+*Approfondimento — Modello NIST SP 800-63-4 (2025)*: comprende tre processi (identità digitale, _identity proofing_, autenticazione digitale) e i ruoli di *Applicant* (richiedente), *CSP* (_Credential Service Provider_), *Subscriber* (titolare), *Claimant*, *Verifier* e *Relying Party (RP)*.
+
+=== Protocolli di autenticazione in rete (ap1.0 – ap5.0), KDC e gerarchia delle chiavi
+- *ap1.0*: Alice invia _"Sono Alice"_; Trudy può inviare lo stesso messaggio.
+- *ap2.0*: verifica dell'indirizzo IP sorgente, vulnerabile a *IP spoofing*.
+- *ap3.0*: invio di password (anche cifrata), vulnerabile ad attacco di *replay* (ritrasmissione del messaggio intercettato).
+- *ap4.0 (Challenge-response con nonce)*: Bob invia un *nonce* $R$ (_number+once_, usato una sola volta); Alice lo cifra con la chiave simmetrica condivisa $K_(A-B)$ e invia $K_(A-B)(R)$. Bob decifra e confronta con $R$; il nonce sempre nuovo impedisce il replay.
+  - Per distribuire chiavi simmetriche senza $n(n-1)/2$ chiavi manuali si usa un *KDC (_Key Distribution Center_)* con _master key_ per ciascuna entità e chiavi di sessione temporanee, all'interno di una *gerarchia delle chiavi* (dalle _master keys_ a vita lunga alle chiavi effimere).
+- *ap5.0 (Nonce e chiave pubblica)*: Alice firma il nonce con la propria chiave privata inviando $K_A^-(R)$ e fornisce $K_A^+$, così Bob verifica $K_A^+(K_A^-(R)) = R$. Senza certificati è vulnerabile a *MITM* (Trudy può usare $K_T^-$ e $K_T^+$). Con i *certificati* firmati da una CA e il nonce (schema di TLS), l'identità è verificata e la risposta è fresca.
+
+== Sicurezza nella pila di protocolli di Internet
+=== E-mail sicure, PGP e autenticazione del dominio mittente
+Per garantire riservatezza, integrità del messaggio e autenticazione del mittente nelle e-mail:
+#figure(
+  image("images/trasmittente_email.png", width: 70%),
+  caption: [Alice usa la crittografia a chiave simmetrica, la crittografia a chiave pubblica, la funzione hash e la firma digitale per fornire segretezza, autenticazione del trasmittente e integrità del messaggio.]
+) <fig:secure_email>
+Alice calcola l'hash $H(m)$, lo firma con $K_A^-$ ottenendo $K_A^-(H(m))$, cifra $(m, K_A^-(H(m)))$ con una chiave di sessione simmetrica $K_S$ e cifra $K_S$ con la chiave pubblica di Bob $K_B^+$. Bob usa $K_B^-$ per recuperare $K_S$, decifra messaggio e firma, verifica la firma con $K_A^+$ e confronta con l'hash di $m$. \
+*PGP (_Pretty Good Privacy_)*, ideato da Phil Zimmermann nel 1991, assicura riservatezza, integrità e autenticazione del mittente tramite cifratura simmetrica (es. 3DES), chiavi pubbliche (es. RSA) e funzioni hash (es. SHA-1), supportando messaggi firmati (`-----BEGIN PGP SIGNED MESSAGE-----`) e messaggi cifrati (`-----BEGIN PGP MESSAGE-----`). Per certificare le chiavi pubbliche usa anche la rete di fiducia (*web of trust*). \
+Per l'autenticazione del dominio mittente e il trasporto tra server si usano: *STARTTLS* e *MTA-STS* (cifratura del trasporto tra server di posta), *SPF* (RFC 7208, server autorizzati nel DNS), *DKIM* (RFC 6376, firma di intestazioni e corpo con chiave pubblica nel DNS) e *DMARC* (RFC 7489, policy per messaggi che non superano SPF o DKIM).
+
+=== Connessioni TCP sicure: SSL e TLS
+*SSL* (ideato da Netscape) e la sua variante standardizzata dall'IETF *TLS* (_Transport Layer Security_) operano su porta 443 (HTTPS) offrendo riservatezza, integrità, autenticazione del server e autenticazione opzionale del client. Benché tecnicamente a livello applicativo, per lo sviluppatore TLS si presenta come sicurezza a livello di trasporto su TCP. SSL e TLS 1.0/1.1 sono deprecati (RFC 7568, RFC 8996); oggi si usano *TLS 1.2* e *TLS 1.3*.
+#figure(
+  image("images/tls.png", width: 70%),
+)
+TLS si articola in tre fasi: *1. Handshake*, *2. Derivazione chiavi sessione* e *3. Trasferimento dati*.
+#figure(
+  image("images/handshake_tls.png", width: 70%),
+  caption: [Handshake della versione semplificata di TLS]
+)
+Dal segreto condiviso (*MS*) vengono derivate quattro chiavi di sessione: $E_B$ ed $E_A$ (cifratura rispettivamente da Bob ad Alice e da Alice a Bob) e $M_B$ ed $M_A$ (chiavi HMAC per l'integrità nelle due direzioni). Nel trasferimento dati, il record TLS ha campi `Type`, `Version` e `Length` in chiaro e `Data` + `HMAC` cifrati (es. con $E_B$). \
+In *TLS 1.3* l'handshake prevede: *Fase 1* (`ClientHello` e `ServerHello` con `key_share` per calcolare il segreto condiviso e cifrare i messaggi successivi con le _handshake keys_), *Fase 2* (`{EncryptedExtensions}`, `{Certificate}`, `{CertificateVerify}`, `{Finished}` per l'autenticazione del server) e *Fase 3* (autenticazione opzionale del client e `{Finished}`).
+
+=== Sicurezza a livello di rete: IPsec e VPN
+*IPsec* (_IP Security_) fornisce servizi di sicurezza a livello di rete per IPv4 e IPv6, comunemente usati per realizzare *VPN* (_reti virtuali private_). I due protocolli principali sono *AH* (_Authentication Header_, autenticazione e integrità) e *ESP* (_Encapsulating Security Payload_, più usato, offre anche riservatezza).
+- *Modalità trasporto*: cifra il payload lasciando visibili gli IP degli endpoint (es. client-server).
+- *Modalità tunnel*: protegge l'intero pacchetto IP originale incapsulandolo in un pacchetto ESP con un nuovo header IP esterno (tipicamente tra router).
+
+Una *Security Association (SA)* è un canale logico unidirezionale a livello di rete identificato da un *SPI* a 32 bit e memorizzato nel *SAD* (*Security Association Database*), insieme a interfacce, algoritmi e chiavi di cifratura e integrità.
+#figure(
+  image("images/sa.png", width: 70%),
+  caption: [SA da R1 ad R2]
+) <fig:sa>
+Il *SPD* (*Security Policy Database*) indica quali datagrammi convertire in IPsec e quale SA usare (*SPD* specifica cosa fare, *SAD* come farlo). Il protocollo *IKE* (*Internet Key Exchange*) genera le chiavi di sessione in due fasi: *Fase 1* (IKE SA bidirezionale cifrata tramite Diffie-Hellman, autenticazione e scelta algoritmi) e *Fase 2* (le due SA IPsec unidirezionali e relative chiavi di sessione). \
+Nel formato del pacchetto *IPsec con protocollo ESP in tunnel mode*, la porzione `ESP header` + `Original IP header` + `Original IP datagram payload` + `ESP trailer` è detta *"Enchilada"* (autenticata dall'`ESP MAC`), mentre `Original IP header` + `Original IP datagram payload` + `ESP trailer` è cifrata. Il mittente accoda l'`ESP trailer` (`Padding`, `Pad length`, `Next header`), cifra, antepone l'`ESP header` (`SPI`, `Seq #`), appende l'`ESP MAC` e aggiunge il `New IP header` (`Protocol = 50`). Il destinatario verifica `Protocol = 50`, recupera la SA tramite `SPI` nel `SAD`, verifica l'`ESP MAC`, applica l'anti-replay sul `Seq #`, decifra e inoltra il datagramma IP originale.
