@@ -3179,3 +3179,290 @@ $
 ]
 Il collaborative filtering si bassa sulle interazioni _user-item_ senza richiedere descrizioni o metadati espliciti sugli item. I metodi basati sui vicini sfruttano le somiglianze tra utenti o item, mentre i modelli di fattorizzazione colgono preferenze latenti. L'assenza del bisogno di descrivere gli item è un vantaggio, ma la sparsità del feedback e le presenza di nuovi item rendono più difficile generare raccomandazioni affidabili. Fornire speigazi9oni chiare e convincenti sul perchè un item viene raccomandato può risultare difficile. Per superare limiti come il _cold start_ o la mancanza di trasparenza, i sistemi reali combinano spesso il collaborative filtering con approcci content-based o ibridi.
 == Content-Based Recommender System
+A differenza del _collaborative filtering_, un sistema _content-based_ raccomanda item *simili a quelli che l'utente ha apprezzato in passato*, basandosi sul profilo costruito analizzando il contenuto degli item valutati dall'utente stesso. \
+Nell'architettura generale di un *CBRS* (_Content based recommender system_) si distinguono tre fasi principali:
++ *Content Analysis*;
++ *Learning User Profiles*;
++ *Returning Recommendations*.
+L'approccio conten-based non dipende direttamente dalle valutazioni o dalle somiglianze con altri utenti. Un sistema content-based puro genera raccomandazioni esclusivamente sul profilo dell'utente, costruito analizzando il contenuto degli item che quell'utente ha valutato in passato. \
+Ogni utente viene trattato come un'entità indipendente. Le raccomandazioni si basano esclusivamente sulle preferenze del singolo utente. Il profilo cattura i temi, i generi o le caratteristiche degli item apprezzati dall'utente. \
+Ogni item è descritto mediante un insieme di *feature*. Se i contenuti sono testuali, queste feature possono essere estratte da trame di film, articoli di cronaca o riassunti di libri. \
+Il sistema confronta le feature di ciascun item candidato con quelle presenti nel profilo utente, raccomandando quelli con maggiore sovrapposizione.
+=== Vantaggi del Content-Based Filtering
+Confrontiamo i limiti del collaborative filtering con i corrispondenti vantaggi del Content-Based Filtering.
++ *Cold-start sui nuovi item*.
+	- _Limite del CF_: non può raccomandare efficacemente elementi nuovi finché non accumulano un numero sufficiente di interazioni.
+	- _Vantaggio del Content-Based_: può proporre subito un nuovo item non appena sono disponibili le sue feature, senza attendere interazioni pregresee, indirizzandolo verso utenti interessati a elementi simili.
++ *Trasparenza limitata*.
+	- _Limite del CF_: si basa su schemi emersi da altri utenti, rendendo più difficile fornire spiegazioni intuitive.
+	- _Vantaggio del Content-Based_: permette spiegazioni dirette e trasparenti legate agli attributi dell'item.
++ *Mancato sfruttamento del contenuto*.
+	- _Limite del CF_: ignora tipicamente le feature dell'item affidandosi solo alle interazioni utente-item, perdendo informazioni descrittive ricche.
+	- _Vantaggio del Content-Based_: valorizza descrizioni testuali, categorie, tag, attributi e conoscenza di dominio per modellare con maggiore dettaglio l'item e il profilo.
+Naturalmente, il content-based puro ha a sua volta dei contro, come il cold-start per un utente appena arrivato senza preferenze note o la tendenza a raccomandare contenuti troppo simili a quelli già visti.
+=== Architettura di un CBRS
+L'architettura generale di un CBRS è schematizzata nella seguente figura.
+#figure(
+image("images/cbrs.png", width: 70%),
+caption: [Architettura di un CBRS]
+) <fig:cbrs>
+==== Proprietà del Contenuto
+Il contenuto di un item si divide in due categorie principali.
++ *Contenuto strutturato*. Formato da dati espliciti e ben definiti, come tag, categorie e attributi. Vengono estratti direttamente parole chiave/attributi e vengono rappresentati tramite un insieme di keyword o campi strutturati.
++ *Contenuto non strutturato*. Formato da testo libero in lingauggio naturale, come titoli, recensioni e descrizioni. Per raccogliere questo tipo di contenuto c'è una fase di pre-elaborazione testuale mediante tecniche di NLP/IR e rappresentazione tramite un *Vector Space Model (VSM)*.
+Sulla base di questo possiamo categorizzare i CBRS in base alla categoria delle keyword, se strutturate o meno.
+#let tag(t) = box(
+  stroke: 0.4pt,
+  inset: (x: 4pt, y: 2pt),
+  radius: 3pt,
+  raw(t),
+)
+
+#set text(size: 9pt)
+
+#table(
+  columns: (auto, 1fr, 1.4fr),
+  align: left + horizon,
+  inset: (x: 8pt, y: 10pt),
+  stroke: 0.5pt,
+  table.header(
+    [*Passo della pipeline*],
+    [*Parole chiave strutturate* \ #text(size: 0.85em)[(es. tag, categorie)]],
+    [*Testo non strutturato* \ #text(size: 0.85em)[(es. recensioni, descrizioni, articoli)]],
+  ),
+
+  [*Analisi del contenuto*],
+  [
+    - Raccolta dei dati
+
+    #tag("#magic") #tag("#school") #tag("#fantasy")
+  ],
+  [
+    - Raccolta dei contenuti
+    - Elaborazione dei dati #text(size: 0.85em)[(tecniche NLP)]
+    - Rappresentazione VSM
+  ],
+
+  [*Profilazione dell'utente*],
+  [
+    - Raccolta delle parole chiave in base alle preferenze dell'utente
+
+    #tag("#magic") #tag("#adventure") #tag("#school")
+  ],
+  [
+    - Costruzione di un *vettore centroide* #text(size: 0.85em)[(che rappresenta il profilo dell'utente)]
+
+    $ bold(u) = 1/n sum_(i=1)^n bold(v)_i $
+  ],
+
+  [*Raccomandazione*],
+  [
+    - Sovrapposizione tra parole chiave #text(size: 0.85em)[(es. Jaccard)]
+
+    #align(center)[
+      $\{"magic", "school"\} inter \{"magic", "fantasy"\}$
+    ]
+  ],
+  [
+    - Similarità tra vettori #text(size: 0.85em)[(es. similarità del coseno)]
+
+    $ "sim"(bold(u), bold(v)) = (bold(u) dot bold(v)) / (norm(bold(u)) norm(bold(v))) $
+  ],
+)
+=== Matching tramite Dice Similarity
+Per confrontare un item non ancora visto, $p$, con il profilo utente, $u$, usando la sovrapposizione delle keyword, si introduce il concetto di *Dice similarity*.
+$
+"sim"(u, p) = (2 abs(K_u inter K_p))/(abs(K_u) + abs(K_p))
+$
+A differenza del coefficiente di Jaccard, la Dice similarity pesa il doppio l'interesezione rispetto alla somma delle cardinalità dei due insiemi (dando un peso relativo maggiore ai termini condivisi). Inoltre, oltre ad una singola metrica sulle keyword è possibile combinare più metriche specifiche per i diversi attributi.
+=== Problemi di un approccio semplificato
+Evidenziamo i principali limiti di un approccio content-based semplificato su attributi struttrati, insiemi di keyword e matching diretto.
+- *Exact matching*: si basa sull'identità esatta tra stringhe/keyword o categorie, perdendo sinonimi, varianti lessicali e similarità semantica.
+- *Uniform weighting*: assegna la stessa importanza a tutte le feature o keyword, trattando termini comuni o generici allo stesso modo di attributi più discriminanti.
+- *Poor numeric handling*: tratta valori numerici continui in modo rigido o discreto, per cui deue prezzi molto vicini (come 25.65 e 26.00) rischiano di essere consdiderati semplicemente diversi anzichè simili.
+- *Limited preference modeling*: non tiene conto dell'intensità delle preferenze dell'utente né del feedback negativo.
+Per superare questi limiti servono modelli più flessibili e ricchi, passando verso il *contenuto non struttato*, pesature non uniformi, rappresentazioni vettoriali/semantiche e meccanismi di apprendimento del profilo più espressivi (capaci di pesare meglio le feature e integrare preferenze graduali o feedback negativo).
+=== CBRS basati sul VSM
+Nei CBRS basati sul VSM vengono collegati direttamente la rappresentazione di contenuti testuali non strutturati ai modelli classici dell'Information Retrieval. Analizziamo come vengono mappati gli elementi dei CBRS in elementi dell'Information Retrieval.
+- *Document* $->$ *Items*: ogni item del catalogo viene trattato come un documento all'interno della collezione.
+- *Term* $->$ *Keywords*: i termini sono le parole/keyword che compaiono nelle descrizioni testuali non strutturate dell'item.
+- *Pre-elaborazione testuale*: il testo viene tokenizzato e processato tramite tecniche di NLP/Information Retrieval prima di popolare la *term-document matrix*, che qui diventa una matrice termine-item.
+Poichè vengono ereditati concetti e definizioni dell'Information Retrieval sostituendo _items_ a _documents_, su questa rappresentazione si possono applicare direttamente;
+- schemi di pesatura come tf-idf per dare più peso ai termini distintivi di un item rispetto a quelli troppo frequenti nell'intero catalogo;
+- profili utente costruiti come vettori nello stesso spazio;
+- misure di similarità vettoriale come la *cosine similarity* per ordinare gli item candidati.
+#esempio(title: "Calcolo del profilo utente tramite centroide")[
+Consideriamo la seguente tabella:
+#let rows = (
+  ("simulation", "1.204", "0.602", "0", "0"),
+  ("machines", "0.903", "1.505", "0", "0"),
+  ("time travel", "0", "0", "3.010", "0"),
+  ("war", "0.125", "0.500", "0", "0.375"),
+  ("romance", "0", "0", "0.602", "1.204"),
+)
+
+#align(center)[
+  #table(
+    columns: (auto, 1fr, 1fr, 1fr, 1fr),
+    align: (left + horizon, center + horizon, center + horizon, center + horizon, center + horizon),
+    inset: (x: 10pt, y: 8pt),
+    // only horizontal lines: above the header, under it, and at the bottom
+    stroke: none,
+    table.hline(stroke: 0.8pt),
+    table.header(
+      [*Terms* \ #text(size: 0.85em)[Items $arrow.r$]],
+      [*The Matrix*],
+      [*The Matrix \ Revolutions*],
+      [*Back to \ the Future*],
+      [*Gone with \ the Wind*],
+    ),
+    table.hline(stroke: 0.5pt),
+    ..rows
+      .map(r => (
+        [*#r.at(0)*],
+        ..r.slice(1).map(v => [#v]),
+      ))
+      .flatten(),
+    table.hline(stroke: 0.8pt),
+  )
+]
+Ogni colonna diventa un vettore con 5 coordinate rappresentate dai valori del tf-idf.
+$
+bold(v)_1 &= (1.204, 0.903, 0.125, 0)^T \
+bold(v)_2 &= (0.602, 1.505, 0, 0.500, 0)^T \
+bold(v)_3 &= (0, 0, 3.010, 0, 0.602)^T \
+bold(v)_4 &= (0, 0, 0, 0.375, 1.204)^T
+$
+Un contenuto simile, con questa rappresentazione, viene definito come un vettore con direzione simile, e quindi corrisponde agli item più vicini nello spazio vettoriale. \
+Supponendo che all'utente piacciano i film Matrix e Back to the Future, calcoliamo il profilo dell'utente calando il vettore centroide tra i due film:
+$
+bold(c)_u &= (bold(v)_1 + bold(v)_3)/2 \
+bold(c)_u &= (0.602, 0.4515, 1.505, 0.0625, 0.301)^T
+$
+Con questo vettore possiamo classificare i due film non visti utilizzando la similarità del coseno:
+$
+"sim"(u, i) = (bold(c)_u dot.c bold(v)_i)/(norm(bold(c)_u) dot.c norm(bold(v)_i))
+$
+ottenendo un valore di 0.3699 per il film \"The Matrix Revolutions\" e un valore di 0.1789 per il film \"Gone with the Wind\". La raccomandazione è quindi \"The Matrix Revolutions\".
+]
+Elenchiamo, infine, alcuni punti chiave del Content-Based Recommnder System.
+- *Apprendimento delle preferenze individuali*: il _content-based filtering_ modello i gusti di ciacun utente a partire dalla sua cronologia e abbina le feature degli item alle preferenze inferite.
+- *Centralità della rappresentazione degli item*: il sistema può cogliere solo ciò che è codificato nella rappresentazione scelta, andando da keyword a metadati strutturati/testuali fino a _semantic embedding_.
+- *Vantaggi sui nuovi item e limiti residui*: descrizioni ricche mitigano il problema del cold-start per nuovi item, ma restano aperte sfide cruciali come il cold-start per nuovi utenti e l'*ooverspecialization*, cioè tendere a proporre elementi troppo simili a quelli già graditi, limitando novità e diversità.
+=== Un approccio alternativo: kNN Content-Based
+Analizziamo un approccio alternativo per i Contet-Based Recommender Systems: il *kNN Content-Based*, che applica la logica dei _nearest neighbors_ direttamente sul contenuto degli item valutati dall'utente, anzichè aggregarli in un unico vettore centroide. \
+Dato l'insieme $D$ degli item già valutati dall'utente, per un item non ancora visto $i$ si cercano i suoi $k$ vicini più prossimi all'interno di $D$. La similarità tra due item viene misurata tramite il loro contenuto (ad esempio con la *cosine similarity* sui rispettivi vettori di feature). Si usa il feedback dell'utente su quei vicini per stimare la predizione su $i$: ad esempio, se tra i $k=5$ item più simili a $i$ ben 4 sono stati apprezzati dall'utente, il sistema prevede che anche $i$ verrà gradito. \
+Quindi, il centroide media tutti gli item graditi in un singolo prototipo globale; il kNN valuta la prossimità locale rispetto ai singoli item già visti, preservando sfumature puntuali. È particolarmente efficace per catturare interessi momentanei o vicende/storie in evoluzione. In pratica viene spesso affiancato a modello orientati alle preferenze di lungo periodo così da bilanciare stabilità del profilo e reattività alle novità.
+=== Algoritmo di Rocchio ai CBRS
+Riprendiamo il concetto dell'algoritmo di Rocchio e lo adattiamo alla modellazione delle preferenze individuali dell'utente. Nel Vector Space Model c'è un problema: il VSM base (come il semplice centroide degli item graditi) non tiene conto delle *preferenze negative*. Per considerare anche questo aspetto la soluzione è quella di suare l'algoritmo di Rocchio per costruire un vettore prototipo del profilo utente che integri sia esempi positivi sia esempi negativi. \
+Gli item valutati vengono suddivisi in due insiemi, $D^+$ (item valutati positivamente) e $D^-$ (item valutati negativamente), rappresentati tramite *VSM* e pesatura *tf-idf*. I vettori degli item positivi e negativi vengono combinati in un unico *vettore prototipo* per il profilo utente, regolato da parametri di controllo che determinano il peso relativo della componente positiva e di quella negativa, ad esempio nella formula classica:
+$
+bold(p)_u = alpha (1)/(abs(D^+))sum_(bold(v) in D^+) bold(v) - beta (1)/(abs(D^-)) sum_(bold(v) in D^-) bold(v)
+$
+Gli item non ancora visti vengono valutati misurando la loro prossimità al prototipo tramite la *similarità del coseno* (e considerati interessanti se rientrano in una certa soglia/vicinanza). \
+Rispetto al centroide puro, Rocchio permette di evitare il profilo dalle feature caratteristiche degli elementi non graditi, pur mantenendo una rappresentazione compatta a singolo vettore per utente.
+=== Raccomandazione come un problema di Text Classification
+La raccomandazione content-based può essere formulata come un problema classico di *text classification*, sfruttando i metodi probabilistici basati sul teorema di Bayes. \
+Il compito di raccomandazione viene ricondotto alla distinzione tra due classi per ciascun utente: *liked* e *disliked*. Ogni documento/item è rappresentato in modo binario indicando la presenza (1) o l'assenza (0) di ciacun termine del vocabolario. Si calcola la probabilità che un nuovo documento appartenga alla classe _liked_ o _disliked_ applicando il *teorema di Bayes* sulle feature osservate. \
+Questa formulazione collega direttamente i sistemi di raccomandazione al modello *Naive Bayes* già incontrato nella classificazione del testo, dove la presenza/assenza di ogni parola del vocabolario contribuisce indipendentemente a stimare $P("liked" bar d)$ e $P("disliked" bar d)$.
+#esempio[
+Consideriamo la seguente tabella.
+#let rows = (
+  ("1", "1", "1", "1", "0", "1"),
+  ("2", "0", "0", "1", "1", "0"),
+  ("3", "1", "1", "0", "0", "1"),
+  ("4", "1", "0", "1", "1", "1"),
+  ("5", "0", "0", "0", "0", "0"),
+  ("6", "1", "1", "0", "0", "?"),
+)
+
+#align(center)[
+  #table(
+    columns: 6,
+    align: center + horizon,
+    inset: (x: 10pt, y: 6pt),
+    stroke: 0.5pt,
+    table.header(
+      [*Doc-ID*], [*recomm.*], [*intelligent*], [*learning*], [*school*], [*Label*],
+    ),
+    ..rows.flatten().map(v => [#v]),
+  )
+]
+Calcoliamo le probabilità per Doc-ID 6. Calcoliamo la probabilità che il documento 6 appartenga alla classe _liked_.
+$
+P("Recomm" = 1 bar "Label" = 1) &= 3/3 \
+P("Intelligent" = 1 bar "Label" = 1) &= 2/3 \
+P("Learning" = 0 bar "Label" = 1) &= 1/3 \
+P("School" = 0 bar "Label" = 1) &= 2/3 \
+P("Label" = 1 bar "Doc" = 6) &= 3/3 times 2/3 times 1/3 times 2/3 approx 0.149
+$
+Calcoliamo la probabilità che il documento 6 appartenga alla classe _disliked_.
+$
+P("Recomm" = 1 bar "Label" = 0) &= 0/2 \
+P("Intelligent" = 1 bar "Label" = 0) &= 0/2 \
+P("Learning" = 0 bar "Label" = 0) &= 0/2 \
+P("School" = 0 bar "Label" = 0) &= 1/2 \
+P("Label" = 0 bar "Doc" = 6) &= 0/2 times 0/2 times 0/2 times 1/2 = 0
+$
+Quindi la predsizione è $"Label" = 1$.
+]
+=== Criticità dei CBRS
+Analizziamo le criticità principali dei CBRS.
+- *Limited feature coverage*: descrizioni assenti, incomplete o poco informative rendono invisibili al sistema aspetti rilevanti dell'item, impedendo un matching accurato.
+- *Overspecialization*: poiché il sistema raccomanda item simili a quelli già apprezzati, rischia di proporre contenuti ripetitivi o troppo vicini al profilo storico, riducendo la scoperta di novità e la _serendipity_ (scoperte inaspettate ma rilevanti).
+- *User cold-start*: per un nuovo utente senza cronologia o valutazioni iniziali non ci sono ababstanza informaizoni per costruire un profilo affidabile.
+- *Limited relational understanding*: le feature isolate o piatte di un singolo item possono non cogliere relazioni strutturali o semantiche tra entità che una conoscenza strutturata, come un _knowledge graph_, può invece far emergere.
+Analizziamo anche i limiti di una rappresentazione basata su *keyword*, cioè la classica bag-of-words / VSM lessicale.
++ *Disallineamnto lessicale e sinonimia*: item semanticamente simili ma descritti con parole diverse risultano poco sovrapponibili, producendo una similarità bassa.
++ *Mancanza di comprensione semantica*: i vettori basati su keyword trattato i termini come unità indipendenti e prive di contesto o relazioni semantiche. Ad esempio, \"good, movie\" e \"bad, movie\" condividono la parola _movie_ e hanno struttura simile, quindi possono risultare ad alta similarità pur avendo significati opposti.
++ *Sensibilità al vocabolario e sparsità*: le rappresentazioni sono *sparse* (molti zeri nei vettori del vocabolario) e fortemente dipendenti dalle parole esatte usate; termini rari, formulazioni differenti o descrizioni parziali portano a stime di similarità poco affidabili.
+#esempio(title: "Ambiguità lessicale")[
+Consideriamo la seguente tabella:
+#let docs = (
+  ([Python & Java \ Programming], [Relevant manual]),
+  ([Pythons of Java], [Reptiles on an island]),
+  ([Machine Learning \ in Python], [Relevant manual]),
+  ([Java Coffee \ Guide], [Coffee origins]),
+  ([User profile], [Programming interests]),
+)
+
+#let rows = (
+  ("python", "1.249", "2.499", "1.249", "0", "1.000"),
+  ("java", "1.249", "2.249", "0", "1.499", "1.000"),
+  ("code", "2.408", "0", "1.204", "0", "0.301"),
+  ("programming", "1.806", "0", "0.903", "0", "0.301"),
+  ("reptile", "0", "1.204", "0", "0", "0"),
+  ("data", "0", "0", "4.816", "0", "0"),
+  ("coffee", "0", "0", "0", "6.021", "0"),
+)
+
+#set text(size: 9pt)
+
+#align(center)[
+  #table(
+    columns: (auto, 1fr, 1fr, 1fr, 1fr, 1fr),
+    align: (left + horizon, center + horizon, center + horizon, center + horizon, center + horizon, center + horizon),
+    inset: (x: 8pt, y: 6pt),
+    // horizontal lines only, plus a vertical line before the user profile column
+    stroke: (x, y) => (left: if x == 5 { 0.5pt }),
+    table.hline(stroke: 0.8pt),
+    table.header(
+      [*Terms*],
+      ..docs.map(((t, s)) => [*#t* \ #text(size: 0.75em)[#s]]),
+    ),
+    table.hline(stroke: 0.5pt),
+    ..rows
+      .map(r => (
+        [*#r.at(0)*],
+        ..r.slice(1).map(v => [#v]),
+      ))
+      .flatten(),
+    table.hline(stroke: 0.5pt),
+    [*Cosine*], [*0.731*], [*0.900*], [*0.245*], [*0.164*], [—],
+    table.hline(stroke: 0.8pt),
+  )
+]
+La parola _python_ può riferirsi al linguaggio di programmazione oppure ai serpenti. La parola _java_ può riferirsi al linguaggio di programmazione, ai serpenti/all'isola di Giava oppure al caffè. Poichè il VSM puramente lessicale tratta ogni termine come una dimensione isolata senza disambiguarne il senso, il documento *Pythons of Java* condivide _python_ e _java_ con i manuali di programmazione e _java_ con la guida sul caffè, rischiando di risultare artificialmente vicino a item di tutt'altro dominio.
+]
+Per risolvere questi problemi i CBRS si nsono evoluti nei *Knowledge-Aware Recommender Systems*. Questi sistemi, invece di trattare parole o feature isolate, collegano tiem, attributi e concetti più ampi attraverso una *conoscenza strutturata*, come _Knowledge Graph_ o _ontologie_, permetendo di disambiguare i concetti e cogliere legami semantici indiretti. Questo permette l'integrazione di informazioni eterogenee oltre al testo, rendendo le raccomandazioni più ricche, espressive e meno vincolate alla sola sovrapposizione lessicale.
+
