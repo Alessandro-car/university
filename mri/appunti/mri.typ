@@ -2180,7 +2180,7 @@ Un classificatore basato su alberi di decisione ha:
 - le diramazioni dei nodi sono test sul peso dei termini nel documento di test;
 - per foglie le _categorie_ previste.
 La classificazione avviene testando ricorsivamente i valori dei pesi relativi ai termini associati ai nodi interni.
-#let dot(pos, name) = node(pos, [], name: name, radius: 1.8pt, fill: black, stroke: none, inset: 0pt)
+#let bullet-node(pos, name) = node(pos, [], name: name, radius: 1.8pt, fill: black, stroke: none, inset: 0pt)
 
 // leaf: label in small caps
 #let leaf(pos, name, u: false) = node(
@@ -2205,15 +2205,15 @@ La classificazione avviene testando ricorsivamente i valori dei pesi relativi ai
     spacing: (2.6em, 2.4em),
 
     // internal nodes
-    dot((3.5, 0), <r>),
-    dot((2, 1), <a>),
-    dot((5.5, 1), <b>),
-    dot((1, 2), <c>),
-    dot((4.8, 2), <d>),
-    dot((0.2, 3), <e>),
-    dot((1, 4), <f>),
-    dot((2, 5), <g>),
-    dot((3, 6), <h>),
+    bullet-node((3.5, 0), <r>),
+    bullet-node((2, 1), <a>),
+    bullet-node((5.5, 1), <b>),
+    bullet-node((1, 2), <c>),
+    bullet-node((4.8, 2), <d>),
+    bullet-node((0.2, 3), <e>),
+    bullet-node((1, 4), <f>),
+    bullet-node((2, 5), <g>),
+    bullet-node((3, 6), <h>),
 
     // leaves
     leaf((2.8, 2), <l1>),
@@ -2621,4 +2621,561 @@ Nel *user-based collaborative filtering* (o _user-based nearest-neighbor CF_), d
   )
 ]
 === Misure di similarità tra utenti ed esempi di calcolo
+==== Correlazione di Pearson
+La *correlazione di Pearson* misura la correlazione lineare tra i vettori di rating (valori tra -1 e 1), tenendo conto della media dei voti di ciascun utente:
+$
+#let num = $sum_(p in P)(r_(a, p) - overline(r)_a)(r_(b, p) - overline(r)_b)$
+#let denom = $sqrt(sum_(p in P)(r_(a, p) - overline(r)_a)^2)sqrt(sum_(p in P)(r_(b, p) - overline(r)_b)^2)$
+"sim"(a, b) = num / denom
+$
+dove
+- $a, b$ sono utenti;
+- $r_(a, p)$ è il rating dell'utente $a$ per l'item $p$;
+- $overline(r)_x$ è il rating medio dell'utente $x$;
+- $P$ è l'insieme degli item valutati sia da $a$ che da $b$.
+La seguente tabella mostra un esempio del calcolo delle similarità mediante la correlazione di Pearson.
+#let alice = ("Alice", "5", "3", "4", "4", "?")
+#let users = (
+  ("User1", "3", "1", "2", "3", "3", "0.85"),
+  ("User2", "4", "3", "4", "3", "5", "0.70"),
+  ("User3", "3", "3", "1", "5", "4", "0.00"),
+  ("User4", "1", "5", "5", "2", "1", "−0.79"),
+)
 
+#align(center)[
+  #table(
+    columns: (auto, 1fr, 1fr, 1fr, 1fr, 1fr, auto, auto),
+    align: center + horizon,
+    inset: (x: 10pt, y: 6pt),
+    // borders only on the first six columns; the last two hold arrows and labels
+    stroke: (x, y) => if x < 6 { 0.5pt } else { none },
+    table.header([], [*Item1*], [*Item2*], [*Item3*], [*Item4*], [*Item5*], [], []),
+    table.hline(end: 6, stroke: 1.5pt),
+    ..alice.map(v => [#v]), [], [],
+    table.hline(end: 6, stroke: 1.5pt),
+    ..users
+      .map(u => (
+        ..u.slice(0, 6).map(v => [#v]),
+        $arrow.l.long$,
+        table.cell(align: left)[sim = #u.at(6)],
+      ))
+      .flatten(),
+  )
+]
+==== Similarità del coseno e coseno centrato sulla media
+La *similarità del coseno*, detta _cosine similarity_, misura il coseno dell'angolo $theta$ tra due vettori di rating:
+$
+"sim"(u, v) = (u dot.c v)/(norm(u)norm(v))
+$
+Consideriamo la seguente tabella.
+#let rows = (
+  ("Alice", "5", "3", "4", "4", "?"),
+  ("User1", "3", "1", "2", "3", "3"),
+  ("User2", "4", "3", "4", "3", "5"),
+  ("User3", "3", "3", "1", "5", "4"),
+  ("User4", "1", "5", "5", "2", "1"),
+)
+
+// rows whose name is highlighted in the image
+#let highlighted = ("Alice", "User2", "User4")
+
+#align(center)[
+  #table(
+    columns: (auto, 1fr, 1fr, 1fr, 1fr, 1fr),
+    align: center + horizon,
+    inset: (x: 10pt, y: 8pt),
+    stroke: 0.5pt,
+    table.header([], [*Item1*], [*Item2*], [*Item3*], [*Item4*], [*Item5*]),
+    ..rows
+      .map(r => (
+        if r.at(0) in highlighted { [*#r.at(0)*] } else { [#r.at(0)] },
+        ..r.slice(1).map(v => [*#v*]),
+      ))
+      .flatten(),
+  )
+]
+Nell'esempio su `Item1 - Item4` (`Item5` è escluso perchè non valutato da Alice):
+- Confrontando Alice su User2 otteniamo: $ "sim(Alice, User2)" = (57)/(sqrt(66) times sqrt(50)) approx 0.992 $
+- Confrontando Alice con User4 otteniamo: $ "sim(Alice, User4)" = (48)/(sqrt(66) times sqrt(55))approx 0.797 $
+La scelta tra il coefficiente di Pearson e la similarità del coseno dipende dallo scenario. Il *Mean-Centered Cosine* calcola la similarità del coseno sui voti centrati rispetto alla media per rimuovere i _bias_ di valutazione degli utenti.
+Ci sono diverse misure di similarità che sono descritte brevemente nella seguente tabella.
+#let lc = text(size: 0.85em)[_(meno comune)_]
+
+// scales the body down only if it is wider than the available width
+#let fit(body) = layout(size => {
+  let m = measure(body)
+  if m.width > size.width {
+    scale(size.width / m.width * 100%, reflow: true, body)
+  } else {
+    body
+  }
+})
+
+#figure(
+  table(
+    columns: (3.2cm, 1.2fr, 1fr),
+    align: (left + horizon, center + horizon, left + horizon),
+    inset: (x: 8pt, y: 10pt),
+    stroke: 0.5pt,
+    table.header([*Misura di similarità*], [*Formula*], [*Breve descrizione*]),
+
+    [*Correlazione di Pearson*],
+    fit($ "sim"_P (u, v) = (sum_i (r_(u,i) - overline(r)_u)(r_(v,i) - overline(r)_v)) / (sqrt(sum_i (r_(u,i) - overline(r)_u)^2) sqrt(sum_i (r_(v,i) - overline(r)_v)^2)) $),
+    [Misura la *correlazione lineare* tra due vettori di valutazioni, tenendo conto della valutazione media degli utenti.],
+
+    [*Correlazione di Spearman* \ #lc],
+    fit($ "sim"_S (u, v) = 1 - (6 sum_i d_i^2) / (n (n^2 - 1)) $),
+    [*Correlazione di rango* che misura la *relazione monotona* tra le valutazioni di due utenti. Usa i ranghi delle valutazioni (non i loro valori effettivi), rendendola più *robusta ai cambi di scala* e agli *outlier*.],
+
+    [*Similarità del coseno*],
+    fit($ "sim"_C (u, v) = (bold(r)_u dot bold(r)_v) / (norm(bold(r)_u) norm(bold(r)_v)) $),
+    [Misura il coseno dell'*angolo* tra due vettori di valutazioni, catturandone l'orientamento (accordo).],
+
+    [*Coseno centrato sulla media*],
+    fit($ "sim"_(M C) (u, v) = (sum_i (r_(u,i) - overline(r)_u)(r_(v,i) - overline(r)_v)) / (sqrt(sum_i (r_(u,i) - overline(r)_u)^2) sqrt(sum_i (r_(v,i) - overline(r)_v)^2)) $),
+    [Similarità del coseno calcolata su valutazioni *centrate sulla media*, rimuovendo i bias di valutazione degli utenti.],
+
+    [*Correlazione $tau$ di Kendall* \ #lc],
+    fit($ "sim"_K (u, v) = (n_c - n_d) / binom(n, 2) $),
+    [Correlazione di rango che confronta il numero di coppie di elementi *concordanti* ($n_c$, stesso ordine) e *discordanti* ($n_d$, ordine opposto). In genere è *più robusta ai pareggi* di Spearman.],
+  ),
+  kind: table,
+  caption: [Altri metodi del calcolo della similarità],
+) <fig:misure_sim>
+==== Correlazioni di rango: Spearman e Kendall
+Le misure basate sui ranghi valutano l'ordinamento delle preferenze:
+- *Spearman*: misura la relazione monotona tramite i ranghi del rating $ (rho_s(u, v) = "corr"("rank"(u), "rank"(v))) $. Nella @fig:misure_sim compare anche la formula per calcolare la similarità tra due utenti.
+- *Kendall*: confronta le coppie concordanti ($C$ o $n_c$, stesso ordine) e discordanti ($D$ o $n_d$, ordine opposto) con correzione per i pareggi $(T_u, T_v)$: $ tau_b(u, v) = (C - D)/(sqrt(C + D + T_u)(C + D + T_v))$
+Consideriamo la seguente tabella.
+#let rows = (
+  ("Alice", "4.0", "1.0", "2.5", "2.5"),
+  ("User2", "3.5", "1.5", "3.5", "1.5"),
+  ("User4", "1.0", "3.5", "3.5", "2.0"),
+)
+
+#align(center)[
+  #table(
+    columns: (auto, 1fr, 1fr, 1fr, 1fr, 1fr),
+    align: center + horizon,
+    inset: (x: 10pt, y: 6pt),
+    stroke: 0.5pt,
+    table.header([], [*Item1*], [*Item2*], [*Item3*], [*Item4*], [*Item5*]),
+    ..rows
+      .map(r => (
+        [*#r.at(0)*],
+        ..r.slice(1).map(v => [#v]),
+      ))
+      .flatten(),
+  )
+]
+Calcolando il coefficiente di Kendall tra Alice e User2 otteniamo:
+$
+tau_b = ((3)/(sqrt(4 times 5))) approx 0.671
+$
+con $C = 3, D = 0, T_("Alice") = 1, T_("User2") = 2$
+Tra Alice e User4 otteniamo:
+$
+tau_b = (-4)/(sqrt(5 times 5)) = -0.800
+$
+con $C = 0, D = 4, T_("Alice") = 1, T_("User4") = 1$.
+=== Calcolo della predizione
+Una volta individuati i vicini $b in N$ (con similarità positiva e che abbiano valutato l'item target $p$), la predizione del rating dell'utente $a$ per l'item $p$ si ottiene sommando alla media dell'utente target ($overline(r)_a$) la media pesata degli scostamenti dei vicini rispetto alla propria media $overline(r)_b$:
+$
+"pred"(a, p) = overline(r)_a + (sum_(b in N) "sim"(a, b) dot.c (r_(b, p) - overline(r)_b))/(sum_(b in N)"sim"(a, b))
+$
+#esempio[
+Consideriamo la seguente tabella:
+#let rows = (
+  ("Alice", "5", "3", "4", "4", "?", "—"),
+  ("User1", "3", "1", "2", "3", "3", "0,85"),
+  ("User2", "4", "3", "4", "3", "5", "0,70"),
+  ("User3", "3", "3", "1", "5", "4", "0,00"),
+  ("User4", "1", "5", "5", "2", "1", "−0,79"),
+)
+
+#align(center)[
+  #table(
+    columns: (auto, 1fr, 1fr, 1fr, 1fr, 1fr, 1.6fr),
+    align: center + horizon,
+    inset: (x: 10pt, y: 6pt),
+    stroke: 0.5pt,
+    table.header(
+      [*Utente*], [*Item1*], [*Item2*], [*Item3*], [*Item4*], [*Item5*],
+      [*sim(Alice, utente)*],
+    ),
+    ..rows
+      .map(r => (
+        [*#r.at(0)*],
+        ..r.slice(1).map(v => [#v]),
+      ))
+      .flatten(),
+  )
+]
+Le medie dei voti ponderate per ciascun utente sono:
+- $overline(r)_("Alice") = (5 + 3 + 4 + 4)/(4) = 4$
+- $overline(r)_("User1") = (3 + 1 + 2 + 3 + 3)/5 = 2.4$
+- $overline(r)_("User2") = (4 + 3 + 4 + 3 + 5)/(5) = 3.8$
+Con un solo vicino (`User1`) la predizione è:
+$
+4 + (0.85 dot.c (3 - 2.4))/(0.85) = 4 + 0.6 = 4.6
+$
+Con 2 vicini (`User1 + User2`) la predizione è:
+$
+4 + (0.85 dot.c (3 - 2.4) + 0.7 dot.c (5 - 3.8))/(0.85 + 0.7) = 4 + (0.51 + 0.84)/(1.55) approx 4.87
+$
+]
+=== Vantaggi, problemi e miglioramenti del Collaborative Filtering
+I *vantaggi* del CF sono:
++ *Cattura preferenze oltre il contenuto dell'item*: apprende dal comportamento collettivo, includendo gusti, contesto e fattori soggettivi non esplicitati nelle descrizioni;
++ *Trova raccomandazioni inaspettate e diverse*: può suggerire item di categorie diverse rispetto a quanto già consumato, favorendo scoperta e _serendipity_;
++ *Non richiede feature degli item*: funzione anche quando gli utem sono difficili da descrivere o privi di metadati affidabili;
++ *Si adatta a gusti complessi e mutevoli*: segue l'evoluzione degli interessi nel tempo.
+I *problemi* principali sono:
+- *User cold-start*: un nuovo utente non ha valutazioni da confrontare con altri utenti, quindi non ha similarità basate sui voti né vicini affidabili;
+- *Item cold-start*: un nuovo item è a catalogo ma nessuno lo ha ancora valutato, mancando una storia di valutazioni e vicini affidabili basati sui rating;
+- *Data sparsity*: gli utenti valutano solo una piccola frazione del catalogo, generando pochi item co-valutati e similarità inaffidabili;
+- *Grey sheep problem*: un utente condivide alcuni like/dislike con gruppi diversi ma non si allinea in modo coerente a nessuno, rendendo più difficili le raccomandazioni;
+- *Sensitivity to similarity and neighborhood size:* diverse misure di similarità e diversi valori di $k$ portano a raccomandazioni differenti;
+- *Scalability*: trovare utenti simili diventa computazionalmente costoso al crescere della base utenti;
+- *Altri problemi*: _popularity bias_ (gli item popolari tendono a dominare, limitando la visibilità di contenuti di nicchia), _changing preferences_ (le interazion i storiche possono non riflettere più gli interessi attuali, sebbene esistano strategie per pesare la novità delle preferenze), _limited coverage_ (difficoltà nel raccomandare item con poche o nessuna interazione) e _vulnerability to manipulation_ (profili falsi e valutazioni coordinate possono distorcere vicinati e raccomandazioni).
+Per *migliorare le predizioni* vengono presentate diverse tecniche:
+- *Significance weighting*: riduce linearmente il peso della similarità quando il numero di item in comune è inferiore a una soglia $gamma > 0$: $ w'_(u v) = (min(abs(L_(u v)), gamma))/(gamma) times w_(u v) $ \
+e analogamente per la similarità tra item $ w_(i j)$: $ w'_(i j) = (min(abs(U_(i j)), gamma))/(gamma) times w_(i j) $ \
+Ad esempio, con $gamma = 5$ e 3 item in comune, il fattore di penalizzazione è $3/5$, riducendo la similarità tra gli utenti.
+- *Inverse User Frequency e Frequency-Weighted Pearson Correlation (FWPC)*: l'accordo su item molto popolari/graditi da tutti è meno informativo dell'accordo su item controversi o più rari; ispirandosi all'IDF dell'IR, si assegna all'item $i$ il peso: $ lambda_i = log((abs(U))/(abs(U_i))) $ \
+e si calcola la correlazione pesata per frequenza tra utenti $u$ e $v$: $ "FWPC"(u, v) = (sum_(i in L_(u v)) lambda_i (r_(u i) - overline(r)_u) (r_(v i) - overline(r)_v))/(sqrt(sum_(i in L_(u v)) lambda_i (r_(u i) - overline(r)_u)^2 sum_(i in L_(u v)) lambda_i (r_(v i) - overline(r)_v)^2)) $ \
+Questa correlazione presenta due proprietà:
++ *Case amplification*: dà maggior peso ai vicini molto simili;
++ *Neighborhood selection*: usa una soglia di similarità o un numero fisso di vicini.
+== Item-based Collaborative Filtering
+Nell'*Item-Based CF*, l'idea di base è usare la *similarità tra item* per fare predizioni (_People who liked this item also liked that one_, rispetto al User-Based _People with tastes similar to yours liked this item_). \
+In questo contesto collaborativo, due item sono considerati simili se hanno ricevuto *valutazioni simili dagli altri utenti*, osservando i rispettivi vettori/colonne di rating. Un esempio è mostrato nella seguente tabella.
+#let rows = (
+  ("Alice", "5", "3", "4", "4", "?"),
+  ("User1", "3", "1", "2", "3", "3"),
+  ("User2", "4", "3", "4", "3", "5"),
+  ("User3", "3", "3", "1", "5", "4"),
+  ("User4", "1", "5", "5", "2", "1"),
+)
+
+// geometry, so the highlight shapes can be placed over the cells
+#let lw = 2.2cm   // width of the first column
+#let cw = 2cm     // width of each item column
+#let rh = 0.8cm   // row height
+
+#let ring(col) = place(
+  top + left,
+  dx: lw + (col + 0.5) * cw - 0.6cm,
+  dy: 1.5 * rh - 0.4cm,
+  ellipse(width: 1.2cm, height: 0.8cm, stroke: 1pt),
+)
+
+#let group(col) = place(
+  top + left,
+  dx: lw + col * cw + 0.1cm,
+  dy: 2 * rh - 0.05cm,
+  rect(width: cw - 0.2cm, height: 4 * rh + 0.1cm, radius: 6pt, stroke: 1pt),
+)
+
+#align(center)[
+  #box[
+    #table(
+      columns: (lw, cw, cw, cw, cw, cw),
+      rows: rh,
+      align: center + horizon,
+      stroke: 0.5pt,
+      table.header([], [*Item1*], [*Item2*], [*Item3*], [*Item4*], [*Item5*]),
+      ..rows.flatten().map(v => [#v]),
+    )
+    // circled values in Alice's row
+    #ring(0)
+    #ring(3)
+    // rounded boxes around the columns of Item1, Item4 and Item5
+    #group(0)
+    #group(3)
+    #group(4)
+  ]
+]
+Per valutare item simili si usa la *cosine similarity* e una sua variante, la *adjusted cosine similarity* per misurare la somiglianza tra due item.
+=== Cosine Similarity
+In questo approccio, gli item sono visti come vettori in uno spazio $n$-dimensionale (dove le dimensioni corrispondono agli utenti/valutazioni), e la somiglianza viene calcolata a partire dall'angolo $theta$ compreso tra i vettori $a$ e $b$:
+$
+"sim"(a, b) = (a dot.c b)/(norm(a) dot.c norm(b))
+$
+Questo approccio produce generalmente buoni risultati nel confronto _item-to-item_. Tuttavia, nella similarità del coseno standard non si tiene conto del fatto che utenti diversi possono avere scale di giudizio differenti (ad esempio, un utente severo che dà voti bassi in media rispetto a uno generoso che dà quasi sempre voti alti).
+=== Adjusted Cosine Similarity
+Per compensare le differenze tra le scale di valutazione degli utenti, si sottrae a ciascun voto la media dei voti espressi da quello specifico utente ($overline(r)_u$), centrando così le valutazioni rispetto al comportamento medio di ciascun utente:
+$
+#let num = $sum_(u in U) (r_(u, a) - overline(r)_u)(r_(u, b) - overline(r)_u)$
+#let denom = $ sqrt(sum_(u in U) (r_(u, a) - overline(r)_u)^2) sqrt(sum_(u in U) (r_(u, b) - overline(r)_u)^2)$
+"sim"_("adj") (a, b) = num / denom
+$
+ove
+- $U$: insieme degli utenti che hanno valutato *entrambi* gli item $a$ e $b$.
+- $r_(u, a)$ e $r_(u, b)$: valutazioni assegnate dall'utente $u$ rispettivamente all'item $a$ e all'item $b$.
+- $overline(r)_u$: valutazione media dell'utente $u$ su tutti gli item da lui valutati.
+Rispetto alla cosine similarity classica, questa correzione evita che due item appaiano artificiosamente simili solo perchè apprezzati da utenti con punteggi medi elevati. \
+Nell'Item-Based CF il vettore di un item viene costruito estraendo i valori lungo la colonna corrispondente all'item. Ogni vettore ha una dimensione per ciascun utente considerato.
+=== Predizione nell'Item-Based CF
+Introduciamo il calcolo della *previsione del voto* nell'Item-Based CF per un utente $u$ su un item target $p$:
+$
+"pred"(u, p) = (sum_(i in "ratedItem"(u)) "sim"(i, p) dot.c r_(u, i))/(sum_(i in "ratedItem"(u)) "sim"(i, p))
+$
+ove:
+- $"pred"(u, p)$ è il voto previsto per l'utente $u$ sull'item $p$;
+- $"ratedItem"(u)$ è l'insieme degli item già valutati dall'utente $u$;
+- $"sim"(i, p)$ è la similarità tra un item $i$ già valutato da $u$ e l'item target $p$
+- $r_(u, i)$ è la valutazione assegnata dall'utente $u$ all'item $i$.
+Si tratta di una *media pesata* dei voti che l'utente $u$ ha già dato agli altri item, dove il peso di ciascun voto $r_(u, i)$ è dato dalla somiglianza $"sim"(i, p)$ tra quell'item $i$ e l'item da predire $p$:
+- gli item più simili a $p$ influenzano maggiormente la previsione;
+- il denominatore normalizza il risultato affinchè resti sulla stessa scala delle valutazioni originali.
+#esempio[
+Consideriamo la seguente tabella.
+#let rows = (
+  ("Alice", "5", "3", "4", "4", "?"),
+  ("User1", "3", "1", "2", "3", "3"),
+  ("User2", "4", "3", "4", "3", "5"),
+  ("User3", "3", "3", "1", "5", "4"),
+  ("User4", "1", "5", "5", "2", "1"),
+)
+
+#align(center)[
+  #table(
+    columns: (auto, 1fr, 1fr, 1fr, 1fr, 1fr),
+    align: center + horizon,
+    inset: (x: 10pt, y: 6pt),
+    stroke: 0.5pt,
+    table.header([*Utente*], [*Item1*], [*Item2*], [*Item3*], [*Item4*], [*Item5*]),
+    ..rows
+      .map(r => (
+        [*#r.at(0)*],
+        ..r.slice(1).map(v => [#v]),
+      ))
+      .flatten(),
+  )
+]
+Nel calcolo delle predizioni consideriamo solo i voti da `User1` a `User4` in quanto il voto su `Item5` di Alice è ignoto. \
+Calcolando la similarità tra gli item con l'`Item5` otteniamo:
+#let rows = (
+  ("Item1", $(3, 4, 3, 1)$, $42 \/ (sqrt(35) sqrt(51))$, "0,9941", "5", true),
+  ("Item2", $(1, 3, 3, 5)$, $35 \/ (sqrt(44) sqrt(51))$, "0,7389", "3", false),
+  ("Item3", $(2, 4, 1, 5)$, $35 \/ (sqrt(46) sqrt(51))$, "0,7226", "4", false),
+  ("Item4", $(3, 3, 5, 2)$, $46 \/ (sqrt(47) sqrt(51))$, "0,9396", "4", true),
+)
+
+#align(center)[
+  #table(
+    columns: (auto, 1fr, 1.4fr, auto, auto),
+    align: center + horizon,
+    inset: (x: 10pt, y: 6pt),
+    stroke: 0.5pt,
+    table.header(
+      [*Item*], [*Vettore (User1–User4)*], [*Calcolo del coseno*],
+      [*Similarità $approx$*], [*Voto di Alice*],
+    ),
+    ..rows
+      .map(r => (
+        [*#r.at(0)*],
+        r.at(1),
+        r.at(2),
+        if r.at(5) { [*#r.at(3)*] } else { [#r.at(3)] },
+        [#r.at(4)],
+      ))
+      .flatten(),
+  )
+]
+ove $bold(v)_5 = (3, 5, 4, 1)$ e $norm(bold(v)_5) = sqrt(3^2 + 5^2 + 4^2 + 1^2) = sqrt(51)$
+Confrontando le predizioni con tutti e 4 gli item otteniamo:
+$
+(0.9941 dot.c 5 + 0.7389 dot.c 3 + 0.7226 dot.c 4 + 0.9396 dot.c 4)/(0.9941 + 0.7389 + 0.7226 + 0.9396) approx 4.08
+$
+Confrontandola con gli item più simili (`Item1` e `Item4`) otteniamo:
+$
+(0.9941 dot.c 5 + 0.9396 dot.c 4)/(0.9941 + 0.9396) approx 4.51
+$
+]
+L'item-based filtering di per sé non risolve automaticamente il problema della scalabilità quando il catalogo o la base utenti crescono, ma presenta vantaggi strutturali rispetto all'approccio user-based:
+- *Pre-calcolo offline*: tutte le similarità a coppie tra item vengono calcolate in anticipo, riducendo la latenza a run-time.
+- *Intorno ridotto a runtime*: al momento della predizione per un utente, si considerano tipicamente solo gli item che quell'utente ha già valutato, rendendo il calcolo veloce.
+- *Maggiore stabilità*: le similarità tra item tendono a essere più stabili nel tempo rispetto a quelle tra utenti, perchè i gusti o le interazioni dei singoli utenti cambiano più frequentemente rispetto alle relazioni intrinseche tra prodotti/contenuti.
+=== Modelli a fattori latenti
+È possibile comprimere la matrice _user-item_ in rappresentazioni latente a dimensione ridotta, evitando di dover immagazzinare e confrontare esplicitamente tutte le coppie di item. \
+Nella matrice _user-item_ la maggior parte delle valutazioni è mancante rispetto a quelle osservate. Quando ci sono pochi item valutati in comume, le stime di similarità diventano instabili ed è difficile individuare vicini affidabili. Al crescere del numero di utenti e item, calcolare le similarità e cercare i vicini per un utente target $u$ diventa computazionalmente oneroso in termini di tempo e risorse. \
+I modelli a fattori latenti invece di affidarsi direttamente alle similarità esplicite tra utenti o item:
+- apprendono *pattern condivisi* dai dati di interazione;
+- rappresentano utenti e item in modo *compatto*;
+- usano tali rappresentazioni per *predire i voti mancanti*.
+Invece di stimare similarità locali basate su pochi elementi in comune, il modello impara *pattern condivisi* dall'intera matrice delle interazioni $R$ e la approssima tramite il prodotto di due matrici a rango ridotto:
+$
+R approx P times Q^T
+$
+ove
+- $R$ è la matrice originale delle valutazioni osservate e mancanti;
+- $P$ associa a ciascun un utente un vettore di $k$ fattori latenti che ne descrive le preferenze implicite;
+- $Q^T$ associa a ciascun item un vettore di $k$ fattori latenti che ne descrive le caratteristiche implicite.
+I parametri di $P$ e $Q$ vengono ottimizzati insieme sulle valutazioni osservate, così la previsione per una cella vuota sfrutta informazioni propagate da tutta la matrice e dipende meno dalla sovrapposizione diretta tra singole coppie di utenti o item. Una volta appresi i valori latenti, stimare il gradimento di un utente $u$ per un item $i$ richiede semplicemente il prodotto scalare $bold(p)_u dot.c bold(q)_i$ senza dover scorrere insiemi di vicini. \
+Per fattorizzare la matrice user-item si utilizza la *SVD*, _Singular Value Decomposition_.
+==== Singular Value Decomposition
+Una matrice reale $M$ può essere scritta come il prodotto di tre matrici:
+$
+M = U Sigma V^T
+$
+ove:
+- $U$: le sue colonne sono i _left singular vectors_
+- $Sigma$: i valori sulla diagonale sono i _singular values_, ordinati dal più grande al più piccolo.
+- $V^T$: le sue righe sono i _right singular vectors_ trasposti.
+Mantenendo solo i $k$ *valori singolari più grandi* e i relativi vettori corrispondenti si ottiene un'approssimazione compatta della matrice originale:
+$
+M approx M_k = U_k Sigma_k V_k^T
+$
+Ad esempio con $k = 2$:
+- $U_2$ contiene le prime 2 colonne di $U$
+- $Sigma_2$ mantiene i 2 valori singolari più grandi
+- $V_2^T$ contiene le prime 2 righe di $V^T$
+Nel campo dei recommender system, trattenere i $k$ componenti principali equivale a proiettare utenti e item su $k$ fattori latenti più rilevanti. I fattori latenti vengono solitamente appresi direttamente a partire dalle valutazioni osservate.
+#esempio[
+Sia data la seguente tabella di ratings per dei film:
+#let movies = (
+  "Barbie", "Oppenheimer", "Spider-Man", "The Matrix", "Dune", "Titanic",
+  "Interstellar", "Coco", "Avatar", "Inside Out", "Inception", "Up",
+)
+
+#let users = (
+  ("Anna",  (1, none, 3, none, none, 5, none, none, 5, none, 4, none)),
+  ("Luca",  (none, none, 5, 4, none, none, 4, none, none, 2, 1, 3)),
+  ("Marta", (2, 4, none, 1, 2, none, 3, none, 4, 3, 5, none)),
+  ("Giulia", (none, 2, 4, "?", 5, none, none, 4, none, none, 2, none)),
+  ("Paolo", (none, none, 4, 3, 4, 2, none, none, none, none, 2, 5)),
+  ("Sara",  (1, none, 3, none, 3, none, none, 2, none, none, 4, none)),
+)
+
+#set text(size: 8pt)
+
+#align(center)[
+  *01 USER–ITEM RATINGS*
+
+  #v(0.4em)
+
+  #table(
+    columns: (auto, ..12 * (1fr,)),
+    align: center + horizon,
+    inset: (x: 4pt, y: 5pt),
+    // thin grid everywhere, thicker frame for the cell to predict
+    stroke: (x, y) => 0.4pt,
+    table.header(
+      [],
+      ..movies.enumerate().map(((i, m)) => [
+        *#m* \
+        #text(size: 0.75em)[i#(i + 1)]
+      ]),
+    ),
+    ..users
+      .map(((name, vals)) => (
+        if name == "Giulia" { [*#name*] } else { [#name] },
+        ..vals.map(v => if v == "?" {
+          table.cell(stroke: 1.5pt)[*?*]
+        } else if v == none {
+          []
+        } else {
+          [#v]
+        }),
+      ))
+      .flatten(),
+  )
+
+  #v(0.3em)
+  #align(left)[
+    #text(size: 0.85em)[Blank cells = ratings not observed. The highlighted cell will be predicted below.]
+  ]
+]
+Con i fattori latenti otteniamo le matrici $P$ e $Q^T$:
+#let P = (
+  ("Anna", "0,1", "−0,4", "0,2"),
+  ("Luca", "−0,5", "0,6", "0,5"),
+  ("Marta", "−0,2", "0,3", "0,5"),
+  ("Giulia", "1,1", "2,1", "0,3"),
+  ("Paolo", "−0,7", "2,1", "−2,0"),
+  ("Sara", "−1,0", "0,7", "0,3"),
+)
+
+#let items = (
+  "Barbie", "Oppen.", "Spider-", "Matrix", "Dune", "Titanic",
+  "Interst.", "Coco", "Avatar", "InsideOut", "Incept.", "Up",
+)
+
+#let Qt = (
+  ("f1", "1,1", "−0,2", "0,3", "0,5", "−2,0", "−0,5", "0,8", "−0,4", "0,3", "1,4", "2,4", "−0,9"),
+  ("f2", "−0,8", "0,7", "0,5", "1,4", "0,3", "−1,0", "1,4", "2,9", "−0,7", "1,2", "−0,1", "1,3"),
+  ("f3", "2,1", "−0,4", "0,6", "1,7", "2,4", "0,9", "−0,3", "0,4", "0,8", "0,7", "−0,6", "0,1"),
+)
+
+#set text(size: 8pt)
+
+// P: user factors (6 x 3)
+#align(center)[
+  *P · user factors (6 × 3)*
+
+  #v(0.3em)
+
+  #table(
+    columns: (auto, 1fr, 1fr, 1fr),
+    align: center + horizon,
+    inset: (x: 8pt, y: 5pt),
+    stroke: (x, y) => (top: 0.4pt, bottom: 0.4pt),
+    table.header([*USER*], [*f1*], [*f2*], [*f3*]),
+    ..P
+      .map(r => if r.at(0) == "Giulia" {
+        r.map(v => table.cell(stroke: (top: 1pt, bottom: 1pt))[*#v*])
+      } else {
+        r.map(v => [#v])
+      })
+      .flatten(),
+  )
+]
+
+#v(1.5em)
+
+// Q^T: item factors (3 x 12), "Matrix" column highlighted
+#align(center)[
+  *$Q^T$ · item factors (3 × 12)*
+
+  #v(0.3em)
+
+  #table(
+    columns: (auto, ..12 * (1fr,)),
+    align: center + horizon,
+    inset: (x: 4pt, y: 6pt),
+    stroke: (x, y) => (top: 0.4pt, bottom: 0.4pt),
+    table.header(
+      [],
+      ..items.enumerate().map(((i, m)) => if i == 3 {
+        table.cell(stroke: (left: 1pt, right: 1pt, top: 1pt))[
+          *i#(i + 1)* \ *#m*
+        ]
+      } else {
+        [i#(i + 1) \ #m]
+      }),
+    ),
+    ..Qt
+      .map(r => (
+        [*#r.at(0)*],
+        ..r.slice(1).enumerate().map(((i, v)) => if i == 3 {
+          table.cell(stroke: (left: 1pt, right: 1pt, top: 0.4pt, bottom: 0.4pt))[*#v*]
+        } else {
+          [#v]
+        }),
+      ))
+      .flatten(),
+  )
+]
+Se vogliamo ottenere una predizione per l'utente Giulia sul film Matrix ci basta calcolare il prodotto scalare:
+$
+r(u, i) = p^T_u q_i
+$
+In questo esempio:
+$
+r("Giulia, Matrix") = 1.1 times 0.5 + 2.1 times 1.4 + 0.3 times 1.7 = 0.55 + 2.94 + 0.51 = 4.00
+$
+]
+Il collaborative filtering si bassa sulle interazioni _user-item_ senza richiedere descrizioni o metadati espliciti sugli item. I metodi basati sui vicini sfruttano le somiglianze tra utenti o item, mentre i modelli di fattorizzazione colgono preferenze latenti. L'assenza del bisogno di descrivere gli item è un vantaggio, ma la sparsità del feedback e le presenza di nuovi item rendono più difficile generare raccomandazioni affidabili. Fornire speigazi9oni chiare e convincenti sul perchè un item viene raccomandato può risultare difficile. Per superare limiti come il _cold start_ o la mancanza di trasparenza, i sistemi reali combinano spesso il collaborative filtering con approcci content-based o ibridi.
+== Content-Based Recommender System
