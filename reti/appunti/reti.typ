@@ -1,42 +1,4 @@
-#let summary_rows = (
-
-([*Packet Filter*], [Layer 3--4 (Network/Transport)], [Header dei pacchetti], [IP sorgente/dest, porte, protocollo, flag TCP]),
-
-([*Stateful Filter*], [Layer 3--4 (Network/Transport)], [Header + tabella delle connessioni], [Appartenenza a una connessione già aperta]),
-
-([*Application Gateway*], [Layer 7 (Application)], [Protocollo applicativo], [Comandi HTTP/FTP/SMTP specifici]),
-
-([*IDS/IPS*], [Layer 3--7], [Header + Payload (contenuto)], [Pattern nel payload, SQL injection, malware signatures]),
-
-)
-
-
-#figure(
-
-table(
-
-columns: (auto, auto, 1fr, 1fr),
-
-align: left + horizon,
-
-inset: (x: 6pt, y: 5pt),
-
-stroke: (x, y) => (top: 0.5pt),
-
-table.header([*Componente*], [*Livello OSI*], [*Cosa analizza*], [*Esempio criteri*]),
-
-..summary_rows.flatten(),
-
-table.hline(),
-
-),
-
-caption: [Confronto tra dispositivi di filtraggio e rilevamento lungo lo stack OSI.]
-
-) <table:summary_devices>
-
-
-Sistema questa tabella// Import everything from the template file
+// Import everything from the template file
 #import "../../typst_templates/classic_template.typ": *
 
 #set heading(numbering: "1.1")
