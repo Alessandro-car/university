@@ -716,7 +716,7 @@ I bit ECN vengono inoltre utilizzati dal mittente per segnalare che mittente e r
 Quando il destinatario TCP riceve indicazione di congestione ECN, ne informa il mittente TCP impostando il bit ECE (_Explicit Congestion Notification Echo_) all'interno di un segmento ACK. Il mittente TCP reagisce dimezzando la finestra di congestione e imposta il bit CWR (_Congestion Window Reduced_) nell'intestazione del successivo segmento che invia al ricevente. \
 Il destinatario TCP imposta il flag `ECE = 1` in tutti gli ACK successivi finché non riceve dal mittente un segmento con il flag `CWR = 1`.
 Altri protocolli a livello di trasporto usano il protocollo ECN, _Datagram Congestion Control Protocol (DCCP)_ che fornisce un controllo di congestione ECN leggero, ma non affidabile. Mentre il protocollo DCTCP (_Data Center TCP_) è progettato specificatamente per infrastrutture di rete all'interno di data center. \
-Anche DCQCN (Data Center Quantized Congestion Notification__), progettato specificatamente per le reti dei data center, si avvale dell'ECN.
+Anche DCQCN (_Data Center Quantized Congestion Notification_), progettato specificatamente per le reti dei data center, si avvale dell'ECN.
 === Fairness
 Consideriamo _K_ connessioni TCP, ciascuna con differente percorso end-to-end, ma che passano tutte da un collegamento con capacità trasmissiva di _R_ bps; con ciò intendiamo che tutti gli altri collegamenti siano congestionati e dispongano di elevata capacità trasmissiva. \
 Si dice che un meccanismo di controllo di congestione è *fair* se la velocità di trasmissione media di ciascuna connessione è approssimativamente $R / K$; cioè che ciascuna connessione ottiene la stessa porzione di banda del collegamento.
@@ -1805,7 +1805,7 @@ La struttura di un frame Ethernet è la seguente:
 image("images/ethernet.png", width: 70%),
 caption: [Struttura di un frame Ethernet]
 )
-Un frame Ethernet ha una dimensione totale compresa tra un minimo di **64 byte** e un massimo di **1518 byte**, ed è composto da sei campi:
+Un frame Ethernet ha una dimensione totale compresa tra un minimo di *64 byte* e un massimo di *1518 byte*, ed è composto da sei campi:
 - _Preambolo (8 byte)_: sette byte con pattern `10101010` e l'ottavo `10101011`; opera a livello fisico per "risvegliare" le schede riceventi e sincronizzare i clock.
 - _Indirizzo di di destinazione (6 byte)_ e _Indirizzo sorgente (6 byte)_: indirizzi MAC delle interfacce.
 - _Tipo (2 byte)_: indica il protocollo di livello superiore incapsulato (es. IPv4, IPv6, ARP con `0x0806`).
@@ -1988,20 +1988,37 @@ Un *firewall* è una combinazione di hardware e software che isola la rete inter
 - _Solo il traffico autorizzato, come definito dalla politica di sicurezza locale, sarà autorizzato a passare_. Con tutto il traffico in entrata e in uscita dalla rete istituzionale che attraversa il firewall, quest'ultimo può limitare l'accesso solo al traffico autorizzato.
 - _Il firewall stesso è immune alle penetrazioni_. Il firewall è un dispositivo connesso alla rete. Se non progettato o installato correttamente, può essere compromesso, nel qual caso fornisce solo un falso senso di sicurezza.
 
+Un firewall suddivide la rete in zone caratterizzate da diversi *livelli di fiducia*: una *zona interna*, della quale si ha fiducia, e una *zona esterna* (Internet), alla quale viene concessa una fiducia minore. È possibile definire anche zone intermedie, come la *zona demilitarizzata* (*DMZ*, _demilitarized zone_), che ospita i servizi pubblici dell'organizzazione (ad esempio server web, e-mail e DNS) raggiungibili dall'esterno senza esporre direttamente la rete interna.
+
+Dal punto di vista operativo, un firewall offre importanti capacità ma presenta anche limiti intrinseci:
+- *Capacità*: funge da punto unico di controllo (_choke point_) per tenere fuori gli utenti non autorizzati e bloccare servizi vulnerabili; costituisce un punto naturale per monitorare e registrare gli eventi di sicurezza; può ospitare funzioni non strettamente di sicurezza (come il NAT) o fungere da estremo di una VPN IPsec.
+- *Limiti*: non protegge dagli attacchi che lo aggirano (ad esempio connessioni dirette verso l'esterno); offre una protezione limitata contro le minacce interne; una rete wireless mal protetta può essere raggiunta dall'esterno scavalcando il firewall; infine, un dispositivo portatile infettato all'esterno può introdurre malware una volta ricollegato alla rete interna.
+
+Esistono tre categorie principali di firewall: i *filtri di pacchetti* (_packet filter_), i *filtri di pacchetti con memoria dello stato* (_stateful filter_) e i *gateway a livello di applicazione* (_application gateway_), a cui si affiancano i *circuit-level gateway*.
+
 ==== Filtri di pacchetti tradizionali
 Consideriamo la seguente figura.
 #figure(
-image("images/firewall.png", width: 70%),
-caption: [Firewall piazzato tra la rete amministrata e il mondo esterno.]
+  image("images/firewall.png", width: 70%),
+  caption: [Firewall piazzato tra la rete amministrata e il mondo esterno.]
 )
-Un'organizzazione tipicamente dispone di un router gateway che collega la propria rete interna al proprio ISP. Tutto il traffico in uscita e in entrata dalla rete passa attraverso questo router, ed è proprio presso questo router che avviene il *filtraggio dei pacchetti*. Un filtro di pacchetti esamina ciascun datagramma singolarmente, determinando se può essere inoltrato o scartato in base a regole specifiche stabilite dall'amministratore. Le decisioni di filtraggio si basano tipicamente su:
+Un'organizzazione tipicamente dispone di un router gateway che collega la propria rete interna al proprio ISP. Tutto il traffico in uscita e in entrata dalla rete passa attraverso questo router, ed è proprio presso questo router che avviene il *filtraggio dei pacchetti* (_packet filtering_). Un filtro di pacchetti esamina ciascun datagramma singolarmente (senza memoria delle connessioni precedenti), determinando se può essere inoltrato o scartato in base a regole specifiche stabilite dall'amministratore. Le decisioni di filtraggio si basano tipicamente su:
 - Indirizzo IP sorgente o di destinazione.
 - Tipo di protocollo nel campo del datagramma.
 - Porta sorgente e destinazione TCP o UDP.
-- Bit di flag TCP.
+- Bit di flag TCP (es. `SYN`, `ACK`).
 - Tipo di messaggio ICMP.
 - Regole diverse per i datagrammi in uscita e in entrata dalla rete.
 - Regole diverse per le diverse interfacce del router.
+
+Le regole vengono valutate in ordine sequenziale: la prima regola che corrisponde al pacchetto determina se inoltrarlo o scartarlo. Se nessuna regola corrisponde, si applica la *politica predefinita* (_default policy_):
+- *Scarta per default* (_default deny_): ciò che non è espressamente permesso è vietato. È l'approccio più conservativo e preferito da aziende e pubbliche amministrazioni: si parte con tutto bloccato e si abilitano i servizi uno alla volta.
+- *Inoltra per default* (_default allow_): ciò che non è espressamente vietato è permesso. È più comodo per gli utenti, ma meno sicuro perché richiede di prevedere e bloccare esplicitamente ogni nuovo servizio o vettore di attacco.
+
+Alcuni esempi tipici di regole di filtraggio illustrano il funzionamento e le possibili insidie:
+- Bloccare i segmenti TCP in ingresso con `SYN = 1` e `ACK = 0` impedisce ai client esterni di avviare connessioni TCP verso i server interni, consentendo però ai client interni di connettersi all'esterno.
+- Bloccare i datagrammi in ingresso e in uscita con campo protocollo IP pari a `17` (UDP) oppure con porta sorgente o destinazione `23` blocca tutto il traffico UDP e le sessioni Telnet.
+- Bloccare tutti i datagrammi in ingresso tranne quelli con porta di destinazione `80` ammette solo le richieste esterne verso il web server interno, ma ha come effetto collaterale il blocco delle risposte destinate ai client interni (che arrivano su porte effimere `> 1023`).
 
 Un amministratore di rete configura il firewall in base alla policy dell'organizzazione. La seguente tabella elenca una serie di possibili politiche che un'organizzazione può adottare e il modo in cui verrebbero gestite tramite un filtro di pacchetti.
 #let rows = (
@@ -2025,35 +2042,188 @@ Un amministratore di rete configura il firewall in base alla policy dell'organiz
 )
 
 #figure(
-table(
-  columns: (1fr, 1fr),
-  align: left + horizon,
-  inset: (x: 8pt, y: 5pt),
-  // horizontal line above every row, no vertical lines
-  stroke: (x, y) => (top: 0.5pt),
-  table.header([*Policy*], [*Firewall Setting*]),
-  ..rows.flatten(),
-  table.hline(),
-)
+  table(
+    columns: (1fr, 1fr),
+    align: left + horizon,
+    inset: (x: 8pt, y: 5pt),
+    stroke: (x, y) => (top: 0.5pt),
+    table.header([*Policy*], [*Firewall Setting*]),
+    ..rows.flatten(),
+    table.hline(),
+  )
 ) <table:trad_firewall>
 
+Nella pratica, queste politiche vengono tradotte in *Access Control List* (*ACL*) associate alle interfacce del router, che specificano per ogni regola l'azione (`allow`/`deny`), gli indirizzi IP sorgente e destinazione, il protocollo, le porte sorgente e destinazione e gli eventuali flag TCP. La seguente tabella mostra un esempio di ACL per un'interfaccia di router della rete `222.22/16` che consente la navigazione web e le query DNS verso l'esterno, terminando con una regola di blocco predefinito (`deny all`).
+
+#let acl_rows = (
+  ([`allow`], [`222.22/16`], [outside of `222.22/16`], [TCP], [`> 1023`], [`80`], [any]),
+  ([`allow`], [outside of `222.22/16`], [`222.22/16`], [TCP], [`80`], [`> 1023`], [`ACK`]),
+  ([`allow`], [`222.22/16`], [outside of `222.22/16`], [UDP], [`> 1023`], [`53`], [--]),
+  ([`allow`], [outside of `222.22/16`], [`222.22/16`], [UDP], [`53`], [`> 1023`], [--]),
+  ([`deny`], [all], [all], [all], [all], [all], [all]),
+)
+
+#figure(
+  table(
+    columns: (auto, 1fr, 1fr, auto, auto, auto, auto),
+    align: left + horizon,
+    inset: (x: 5pt, y: 4pt),
+    stroke: (x, y) => (top: 0.5pt),
+    table.header([*Action*], [*Source Addr*], [*Dest Addr*], [*Proto*], [*Src Port*], [*Dst Port*], [*Flag*]),
+    ..acl_rows.flatten(),
+    table.hline(),
+  ),
+  caption: [Esempio di Access Control List (ACL) per un'interfaccia di router.]
+) <table:acl_stateless>
+
+I *packet filter* sono semplici, trasparenti per gli utenti e molto veloci. Tuttavia presentano diverse debolezze: non ispezionano il carico utile dei livelli superiori (quindi non fermano attacchi alle vulnerabilità applicative), non supportano l'autenticazione degli utenti, registrano poche informazioni (solo le intestazioni), sono facili da configurare in modo errato quando le regole diventano numerose e risultano vulnerabili ad attacchi che sfruttano la pila TCP/IP:
+- *IP spoofing*: un attaccante esterno invia pacchetti falsificando l'indirizzo IP sorgente con quello di un host interno. _Contromisura_: scartare sull'interfaccia esterna i pacchetti che dichiarano un indirizzo sorgente interno.
+- *Source routing*: il mittente sfrutta un'opzione IP per imporre il percorso del pacchetto, aggirando il firewall o ricevendo risposte anche con IP sorgente falsificato. _Contromisura_: scartare tutti i pacchetti che contengono opzioni di source routing.
+- *Tiny fragment*: l'attaccante frammenta il datagramma IP in frammenti piccolissimi per spostare l'intestazione TCP (porte e flag) in un secondo frammento che i filtri semplici non controllano. _Contromisura_: imporre che il primo frammento contenga almeno una porzione minima dell'intestazione di trasporto.
+
+==== Filtri di pacchetti con memoria dello stato e circuit-level gateway
+Un *filtro di pacchetti con memoria dello stato* (*stateful filter*) supera i limiti del filtraggio stateless tenendo traccia delle connessioni TCP attive e dei flussi UDP (come le query DNS) in una *tabella delle connessioni* (_connection table_). Ciascuna voce registra indirizzi IP e porte di sorgente e destinazione. In questo modo, i pacchetti in entrata diretti a porte assegnate dinamicamente vengono inoltrati solo se corrispondono effettivamente a risposte di una connessione già aperta e legittima, evitando di lasciare sempre aperte tutte le porte effimere `> 1023` come accadeva nella @table:acl_stateless.
+
+Un *circuit-level gateway* opera invece a livello di trasporto come intermediario tra interno ed esterno: non consente connessioni TCP dirette, ma instaura due connessioni TCP distinte (una con l'host interno e una con l'host esterno). Una volta stabilite, inoltra i segmenti da un lato all'altro senza ispezionarne il contenuto applicativo, limitandosi a verificare se la connessione è autorizzata (tra quali host e su quali porte). Viene impiegato tipicamente per il traffico in uscita quando l'amministratore si fida degli utenti interni; un esempio standard è il protocollo *SOCKS* (SOCKS5, RFC 1928).
+
+==== Application gateway e bastion host
+Un *application gateway* (o *proxy* applicativo) è un intermediario che opera a livello di applicazione tra gli host della rete interna e quelli delle reti esterne. Non permette connessioni dirette tra interno ed esterno: agisce contemporaneamente da server per i client interni e da client per i server esterni, conoscendo la semantica specifica del protocollo applicativo (HTTP, FTP, SMTP, Telnet, ecc.).
+
+Spesso viene combinato con un *packet filter*: il router blocca tutto il traffico diretto verso un determinato servizio (ad esempio Telnet) tranne quello originato dall'application gateway, permettendo così di autenticare e autorizzare solo specifici utenti interni. Gli svantaggi principali sono la necessità di predisporre un gateway dedicato per ogni applicazione, prestazioni inferiori dovute all'elaborazione a livello 7 e la necessità che i client supportino il funzionamento tramite proxy.
+
+Un *bastion host* è un sistema dedicato e criticamente esposto che funge da caposaldo della difesa perimetrale, ospitando tipicamente un application gateway o un circuit-level gateway. Presenta caratteristiche precise:
+- Sistema operativo irrobustito (_hardened_) con installati esclusivamente i servizi essenziali.
+- Autenticazione aggiuntiva richiesta agli utenti prima di accedere ai singoli proxy di servizio.
+- Proxy configurati per supportare solo un sottoinsieme dei comandi applicativi e solo verso host specifici.
+- Registrazione dettagliata (_logging_) di tutto il traffico e dei tentativi di accesso.
+- Esecuzione di ciascun proxy come programma di dimensioni ridotte, privo di privilegi amministrativi e confinato in una directory protetta.
+
+==== Collocazione, topologie e modello Zero Trust
+In base all'architettura della rete, i firewall possono assumere diverse collocazioni:
+- *Firewall personale*: software installato su un singolo PC per controllare il traffico di rete, impedire accessi remoti non autorizzati e bloccare traffico in uscita sospetto (es. worm).
+- *Firewall host-based*: modulo software residente su un singolo host (tipicamente un server) con regole mirate, che offre protezione indipendente dalla topologia di rete, anche contro attacchi provenienti dall'interno.
+- *Screening router*: singolo router dotato di packet filter posto tra rete interna ed esterna, tipico delle piccole reti o degli ambienti domestici.
+
+Nelle reti aziendali strutturate si impiegano diverse *topologie di firewall* combinando un *firewall esterno* (al bordo verso Internet), una *DMZ* (per server web, posta e DNS) e un *firewall interno* (che applica regole più restrittive e protegge la rete interna anche nel caso in cui la DMZ venga compromessa):
+- *Single bastion inline*: un singolo firewall collocato in linea tra il router esterno e quello interno (tipico di organizzazioni piccole e medie).
+- *Single bastion T*: un unico firewall dotato di tre interfacce di rete (esterna, interna e DMZ), che assume una configurazione a "T".
+- *Double bastion*: la DMZ è racchiusa fisicamente tra due firewall distinti (uno esterno e uno interno).
+- *Topologia distribuita*: combina firewall perimetrali dedicati con firewall *host-based* distribuiti sui singoli server e workstation (tipica delle grandi organizzazioni).
+
+Il tradizionale *modello a perimetro*, secondo cui tutto ciò che si trova all'interno della rete aziendale è implicitamente fidato, risulta oggi inadeguato a causa della diffusione dei servizi cloud, degli utenti remoti e dei dispositivi personali (BYOD): una volta superato il perimetro, un attaccante può spostarsi liberamente da una macchina interna all'altra (*movimento laterale*). Il paradigma *Zero Trust* elimina qualsiasi fiducia implicita basata sulla posizione in rete: ogni richiesta di accesso viene autenticata e autorizzata per singola risorsa secondo il principio del privilegio minimo, con verifica continua di utente, dispositivo e contesto e *microsegmentazione* della rete. In questo ambito, lo *Zero Trust Network Access* (*ZTNA*) sostituisce le VPN tradizionali consentendo all'utente remoto di raggiungere esclusivamente le singole applicazioni autorizzate anziché l'intera rete interna.
 === Sistemi di rilevamento intrusioni
 Un filtro di pacchetti ispeziona i campi delle intestazioni IP, TCP, UDP e ICMP al momento di decidere quali pacchetti lasciar passare attraverso il firewall. Tuttavia, per rilevare molti tipi di attacchi, è necessario eseguire una *deep packet inspection*, ossia guardare oltre i campi delle intestazioni ed esaminare i dati applicativi effettivi trasportati dai pacchetti.
 
-Un *sistema di rilevamento delle intrusioni* (*IDS*, _intrusion detection system_) è un dispositivo che genera avvisi quando osserva traffico potenzialmente malevolo, esaminando le intestazioni dei pacchetti che lo attraversano ed effettuando la deep packet inspection. Un dispositivo che filtra ed elimina il traffico sospetto è chiamato *sistema di prevenzione delle intrusioni* (*IPS*, _intrusion prevention system_).
+Un *sistema di rilevamento delle intrusioni* (*IDS*, _intrusion detection system_) è un dispositivo passivo che monitora il traffico e genera avvisi (_alert_) quando osserva attività potenzialmente malevole, esaminando intestazioni e payload a livello di rete, trasporto o applicazione senza intervenire direttamente sul flusso dei pacchetti. Un dispositivo attivo che invece blocca automaticamente il traffico sospetto impedendogli di raggiungere la destinazione è chiamato *sistema di prevenzione delle intrusioni* (*IPS*, _intrusion prevention system_). Un noto esempio open source è *Snort*.
+
+Gli intrusi si suddividono in tre classi principali:
+- *Masquerader* (impostore): individuo non autorizzato che supera i controlli di accesso e utilizza l'account di un utente legittimo (solitamente un attaccante esterno).
+- *Misfeasor*: utente legittimo che accede a risorse per cui non è autorizzato o abusa dei propri privilegi (solitamente un attaccante interno).
+- *Utente clandestino*: soggetto che acquisisce il controllo amministrativo del sistema e lo sfrutta per eludere i controlli di sicurezza o disattivare la registrazione degli eventi (può essere interno o esterno).
+
+L'intrusion detection rappresenta una seconda linea di difesa essenziale perché anche le migliori misure preventive prima o poi possono fallire: rilevare tempestivamente un'intrusione permette di contenere i danni, scoraggia gli attaccanti e fornisce informazioni utili sulle tecniche d'attacco per rafforzare le difese. Il rilevamento si basa sull'ipotesi che il comportamento di un intruso differisca in modo misurabile da quello di un utente legittimo; tuttavia, le due distribuzioni comportamentali si sovrappongono parzialmente, causando *falsi positivi* (traffico legittimo segnalato come attacco) e *falsi negativi* (attacchi non rilevati). Inoltre, per la *base-rate fallacy*, poiché le intrusioni sono eventi molto rari rispetto al traffico lecito, anche un tasso ridotto di falsi positivi genera un numero di falsi allarmi nettamente superiore agli allarmi reali.
 
 Un IDS può essere utilizzato per rilevare un'ampia gamma di attacchi, tra cui la mappatura della rete, scansioni delle porte, scansioni dello stack TCP, attacchi DoS di saturazione della larghezza di banda (_bandwidth-flooding_), worm e virus, attacchi alle vulnerabilità dei sistemi operativi e attacchi alle vulnerabilità delle applicazioni.
 
-Un'organizzazione può implementare uno o più sensori IDS nella propria rete aziendale. La seguente figura mostra un'organizzazione che dispone di tre sensori IDS.
-#figure(
-image("images/ids.png", width: 70%),
-caption: [Architettura di sensori IDS su rete interna e DMZ.]
-) <fig:ids>
-Quando vengono implementati più sensori, essi lavorano tipicamente di concerto, inviando informazioni sulle attività di traffico sospette a un processore IDS centrale, che raccoglie e integra le informazioni e invia allarmi agli amministratori di rete quando lo ritiene opportuno. Nella @fig:ids l'organizzazione ha suddiviso la propria rete in due regioni: una regione ad alta sicurezza, protetta da un filtro di pacchetti e da un gateway applicativo e monitorata da sensori IDS; e una regione a sicurezza inferiore, detta *zona demilitarizzata* (*DMZ*, _demilitarized zone_), che è protetta solo dal filtro di pacchetti, ma anch'essa monitorata da sensori IDS. La DMZ include i server dell'organizzazione che devono comunicare con il mondo esterno.
+==== Confronto tra IDS e IPS e ambiti di impiego
+Sebbene condividano le tecniche di analisi, IDS e IPS differiscono per modalità operativa, posizionamento nella rete e impatto sul traffico, come sintetizzato nella tabella seguente.
 
-I sistemi IDS sono classificati come *sistemi basati su firme* o *sistemi basati su anomalie*:
-- Un *IDS basato su firme* mantiene un ampio database di firme di attacchi. Ciascuna firma è un insieme di regole relative a un'attività di intrusione (su un singolo pacchetto o su una serie di pacchetti), create da esperti di sicurezza delle reti e modificabili o integrabili dall'amministratore. L'IDS intercetta ogni pacchetto confrontandolo con le firme presenti nel database e genera un avviso (inviato al sistema di gestione della rete o registrato per ispezione futura) in caso di corrispondenza. Richiede conoscenza pregressa dell'attacco (è cieco di fronte a nuovi attacchi non ancora registrati), può generare falsi allarmi e può risultare sovraccaricato dall'elaborazione su ogni pacchetto.
-- Un *IDS basato su anomalie* crea un profilo del traffico osservando il traffico durante il normale funzionamento e cerca flussi statisticamente insoliti (ad esempio una percentuale spropositata di pacchetti ICMP). Non dipende dalla conoscenza pregressa degli attacchi esistenti e può rilevare attacchi nuovi e non documentati, ma distinguere tra traffico normale e traffico statisticamente insolito è un problema complesso.
+#let ids_ips_rows = (
+  ([*Modalità*], [Passiva (_monitoring_)], [Attiva (_enforcement_)]),
+  ([*Posizionamento*], [_Out-of-band_ (riceve una copia/mirror del traffico)], [_In-line_ (sul percorso diretto dei pacchetti)]),
+  ([*Azione*], [Genera alert e segnala all'amministratore], [Blocca automaticamente il traffico sospetto]),
+  ([*Impatto su performance*], [Minimo], [Può introdurre latenza]),
+  ([*Rischio falsi positivi*], [Genera falsi allarmi], [Può bloccare traffico legittimo]),
+  ([*Velocità di risposta*], [Richiede intervento umano], [Risposta immediata]),
+)
+
+#figure(
+  table(
+    columns: (auto, 1fr, 1fr),
+    align: left + horizon,
+    inset: (x: 8pt, y: 5pt),
+    stroke: (x, y) => (top: 0.5pt),
+    table.header([*Caratteristica*], [*IDS*], [*IPS*]),
+    ..ids_ips_rows.flatten(),
+    table.hline(),
+  ),
+  caption: [Confronto operativo tra IDS e IPS.]
+) <table:ids_vs_ips>
+
+Nella scelta tra IDS e IPS occorre valutare lo scenario operativo:
+- *Reti ad alta disponibilità, ambienti con traffico complesso, monitoraggio della LAN interna e attacchi zero-day*: si predilige l'*IDS* (spesso *anomaly-based* affiancato da analisi umana) perché non si può rischiare il blocco accidentale di traffico legittimo.
+- *Prevenzione di attacchi DDoS* (che per i volumi elevati richiede comunque mitigazione a monte tramite ISP o CDN): si utilizza l'*IPS* per ottenere una risposta automatica e immediata.
+- *Servizi critici esposti a Internet, protezione perimetrale e difesa da attacchi noti*: si impiegano entrambi (spesso in combinazione) per unire visibilità continua e blocco attivo.
+
+==== Architettura logica, HIDS, NIDS e sensori distribuiti
+Dal punto di vista logico, un sistema IDS si compone di tre elementi: i *sensori* (che raccolgono i dati grezzi), gli *analizzatori* (che elaborano i dati e stabiliscono se è in corso un'intrusione) e l'*interfaccia utente* (per visualizzare gli allarmi e gestire il sistema). In base alla sorgente dei dati monitorati, si distinguono due famiglie:
+- *HIDS (Host-based IDS)*: controlla gli eventi su un singolo host analizzando file di log, chiamate di sistema (_system call_) e integrità dei file. Conosce con precisione i processi, i file e gli account coinvolti, è in grado di rilevare intrusioni interne e può ispezionare il traffico anche dopo che è stato decifrato dall'host.
+- *NIDS (Network-based IDS)*: analizza il traffico di un intero segmento di rete operando con l'interfaccia di rete in *modalità promiscua* ed esaminando i protocolli di rete, trasporto e applicazione. A differenza dell'HIDS, non può ispezionare il contenuto del traffico cifrato (es. HTTPS, VPN).
+
+Un'organizzazione può implementare uno o più sensori NIDS nella propria rete aziendale, poiché ciascun sensore osserva soltanto il traffico del segmento a cui è collegato. La seguente figura mostra un'organizzazione che dispone di sensori IDS distribuiti tra rete interna e DMZ.
+#figure(
+  image("images/ids.png", width: 70%),
+  caption: [Architettura di sensori IDS su rete interna e DMZ.]
+) <fig:ids>
+Nella @fig:ids l'organizzazione ha suddiviso la propria rete in due regioni: una regione ad alta sicurezza, protetta da un filtro di pacchetti e da un gateway applicativo e monitorata da sensori IDS; e una regione a sicurezza inferiore, la *DMZ*, protetta dal filtro di pacchetti e anch'essa monitorata da sensori IDS. Più in generale, in un'architettura completa si individuano quattro posizioni tipiche per i sensori NIDS:
+1. *Fuori dal firewall principale*: per misurare il livello complessivo di minaccia rivolto verso l'organizzazione.
+2. *Nella DMZ*: per rilevare le intrusioni dirette ai servizi esposti pubblicamente.
+3. *Dietro i firewall interni, verso i server*: per proteggere i server e le risorse dati interne.
+4. *Dietro i firewall interni, verso le LAN degli utenti*: per individuare attacchi mirati alle workstation e attacchi originati dall'interno.
+
+Quando vengono implementati più sensori, essi lavorano di concerto in un'architettura di *IDS distribuiti*, inviando informazioni sulle attività sospette a un processore/console centrale (o *NIDS manager*) che integra i dati per rilevare attacchi complessi che un singolo sensore non vedrebbe (come una scansione lenta distribuita su più reti). La progettazione di IDS distribuiti comporta però diverse sfide: la gestione di sensori eterogenei con formati di dati differenti, la scelta tra analisi centralizzata (più semplice ma soggetta a colli di bottiglia) o decentralizzata, e la tutela della riservatezza e dell'integrità dei dati scambiati. Nella pratica moderna, gli eventi raccolti da IDS, firewall e singoli host confluiscono in un sistema *SIEM* (_Security Information and Event Management_).
+
+==== Rilevamento basato su firme, su anomalie e machine learning
+I sistemi IDS/IPS sono classificati in base al metodo di rilevamento adottato:
+- *Sistemi basati su firme* (_signature-based_): mantengono un ampio database di firme di attacchi. Ciascuna firma è un insieme di regole relative a un'attività di intrusione (su un singolo pacchetto o su una sequenza di pacchetti), create da esperti di sicurezza e aggiornabili dall'amministratore. L'IDS confronta ogni pacchetto con il database e genera un avviso in caso di corrispondenza. Offrono alta precisione e pochi falsi positivi, ma sono ciechi di fronte agli attacchi nuovi e non ancora registrati (*zero-day*) e possono risultare sovraccaricati dall'elaborazione su ogni pacchetto. Nei NIDS si distinguono tre tipi di firme:
+  - _Firme di stringa_: sequenze di testo sospette nel payload (es. `cat /etc/passwd`).
+  - _Firme di porta_: tentativi di connessione verso porte note e frequentemente attaccate ma non utilizzate dai servizi legittimi del sito.
+  - _Firme di intestazione_: combinazioni pericolose o illogiche nei campi degli header (es. un segmento TCP con flag `SYN` e `FIN` entrambi impostati a `1`).
+
+Un esempio concreto di firma in *Snort* è la regola seguente:
+  ```text
+  alert tcp $EXTERNAL_NET any ->$HOME_NET 80 (msg:"Possibile SQL injection"; content:"UNION SELECT"; nocase; sid:1000001; rev:1;)```
+
+Nella pratica operativa si adottano prevalentemente *sistemi ibridi*, che combinano un motore basato su firme con moduli statistici e di analisi delle anomalie.
+
+==== Riepilogo comparativo e honeypot
+La tabella seguente riassume i livelli dello stack OSI e i criteri di analisi dei principali dispositivi di sicurezza analizzati.
+
+#let summary_rows = (
+  ([*Packet Filter*], [Layer 3--4 (Network/Transport)], [Header dei pacchetti], [IP sorgente/dest, porte, protocollo, flag TCP]),
+  ([*Stateful Filter*], [Layer 3--4 (Network/Transport)], [Header + tabella connessioni], [Appartenenza a una connessione già aperta]),
+  ([*Application Gateway*], [Layer 7 (Application)], [Protocollo applicativo], [Comandi HTTP/FTP/SMTP specifici]),
+  ([*IDS/IPS*], [Layer 3--7], [Header + Payload (contenuto)], [Pattern nel payload, SQL injection, malware signatures]),
+)
+
+#figure(
+  {
+    set par(justify: false)
+    table(
+      columns: (auto, auto, 0.8fr, 1.25fr),
+      align: left + horizon,
+      inset: (x: 7pt, y: 6pt),
+      stroke: none,
+      table.hline(stroke: 0.8pt),
+      table.header(
+        [*Componente*],
+        [*Livello OSI*],
+        [*Cosa analizza*],
+        [*Esempio criteri*],
+      ),
+      table.hline(stroke: 0.5pt),
+      ..summary_rows.flatten(),
+      table.hline(stroke: 0.8pt),
+    )
+  },
+  caption: [Confronto tra dispositivi di filtraggio e rilevamento lungo lo stack OSI.],
+) <table:summary_devices>
+
+A complemento dei sistemi di difesa attiva e passiva si utilizzano infine gli *honeypot*: sistemi esca privi di qualsiasi funzione produttiva, progettati per attirare gli attaccanti mediante informazioni fittizie all'apparenza preziose. Poiché nessun utente legittimo ha motivo di contattarli, qualsiasi tentativo di accesso rappresenta quasi certamente una scansione o un attacco. Gli honeypot perseguono tre obiettivi: distogliere l'attaccante dai sistemi critici reali, raccogliere informazioni sulle sue tecniche di attacco e trattenerlo abbastanza a lungo da consentire una risposta adeguata. Si distinguono in due categorie:
+- *Honeypot a bassa interazione*: emulano soltanto alcuni servizi di rete; sono economici e sicuri da gestire, ma raccolgono informazioni limitate (prevalentemente scansioni e attacchi automatizzati).
+- *Honeypot ad alta interazione*: sono sistemi reali effettivamente compromettibili; consentono di osservare l'intero ciclo di un attacco complesso, ma risultano più costosi e rischiosi da isolare e amministrare.
+
+Più honeypot possono essere interconnessi per formare un'intera rete esca chiamata *honeynet*.
 
 === Contromisure e principi di progettazione sicura
 Tra le contromisure e linee guida per la prevenzione dei problemi rientrano aggiornamenti frequenti del software, monitoraggio tramite log, chiusura dei processi in ascolto che non servono, politica di accessi autorizzati alle risorse, politica di gestione delle password, non operare quando non serve con diritti di root, oltre all'uso di antivirus, strumenti crittografici, firewall e IDS.
@@ -2071,7 +2241,6 @@ Poiché non esiste un metodo che escluda tutti i rischi, la progettazione sicura
 - _Incapsulamento_: le parti interne sono accessibili solo tramite interfacce stabilite;
 - _Modularità_: i meccanismi si possono sostituire (es. una libreria crittografica);
 - _Difesa a strati (layering)_: più linee di difesa, se una cade restano le altre.
-
 == Principi di crittografia
 La *crittografia* è il procedimento di cifratura e decifratura dei messaggi basato su funzioni parametriche. I componenti fondamentali sono:
 - *Testo in chiaro* (_plaintext_): il messaggio originario.
