@@ -1,4 +1,42 @@
-// Import everything from the template file
+#let summary_rows = (
+
+([*Packet Filter*], [Layer 3--4 (Network/Transport)], [Header dei pacchetti], [IP sorgente/dest, porte, protocollo, flag TCP]),
+
+([*Stateful Filter*], [Layer 3--4 (Network/Transport)], [Header + tabella delle connessioni], [Appartenenza a una connessione già aperta]),
+
+([*Application Gateway*], [Layer 7 (Application)], [Protocollo applicativo], [Comandi HTTP/FTP/SMTP specifici]),
+
+([*IDS/IPS*], [Layer 3--7], [Header + Payload (contenuto)], [Pattern nel payload, SQL injection, malware signatures]),
+
+)
+
+
+#figure(
+
+table(
+
+columns: (auto, auto, 1fr, 1fr),
+
+align: left + horizon,
+
+inset: (x: 6pt, y: 5pt),
+
+stroke: (x, y) => (top: 0.5pt),
+
+table.header([*Componente*], [*Livello OSI*], [*Cosa analizza*], [*Esempio criteri*]),
+
+..summary_rows.flatten(),
+
+table.hline(),
+
+),
+
+caption: [Confronto tra dispositivi di filtraggio e rilevamento lungo lo stack OSI.]
+
+) <table:summary_devices>
+
+
+Sistema questa tabella// Import everything from the template file
 #import "../../typst_templates/classic_template.typ": *
 
 #set heading(numbering: "1.1")
@@ -2190,34 +2228,29 @@ Nella pratica operativa si adottano prevalentemente *sistemi ibridi*, che combin
 La tabella seguente riassume i livelli dello stack OSI e i criteri di analisi dei principali dispositivi di sicurezza analizzati.
 
 #let summary_rows = (
-  ([*Packet Filter*], [Layer 3--4 (Network/Transport)], [Header dei pacchetti], [IP sorgente/dest, porte, protocollo, flag TCP]),
-  ([*Stateful Filter*], [Layer 3--4 (Network/Transport)], [Header + tabella connessioni], [Appartenenza a una connessione già aperta]),
-  ([*Application Gateway*], [Layer 7 (Application)], [Protocollo applicativo], [Comandi HTTP/FTP/SMTP specifici]),
-  ([*IDS/IPS*], [Layer 3--7], [Header + Payload (contenuto)], [Pattern nel payload, SQL injection, malware signatures]),
+  ([*Packet Filter*], [Layer 3--4 \ (Network/Transport)], [Header dei pacchetti], [IP sorgente/dest, porte, protocollo, flag TCP]),
+  ([*Stateful Filter*], [Layer 3--4 \ (Network/Transport)], [Header + tabella delle connessioni], [Appartenenza a una connessione già aperta]),
+  ([*Application Gateway*], [Layer 7 \ (Application)], [Protocollo applicativo], [Comandi HTTP/FTP/SMTP specifici]),
+  ([*IDS/IPS*], [Layer 3--7], [Header + payload (contenuto)], [Pattern nel payload, SQL injection, malware signatures]),
 )
 
-#figure(
-  {
-    set par(justify: false)
+#[
+  #set par(justify: false)
+  #set text(hyphenate: false)
+
+  #figure(
     table(
-      columns: (auto, auto, 0.8fr, 1.25fr),
+      columns: (1fr, 1.1fr, 1.2fr, 1.5fr),
       align: left + horizon,
-      inset: (x: 7pt, y: 6pt),
-      stroke: none,
-      table.hline(stroke: 0.8pt),
-      table.header(
-        [*Componente*],
-        [*Livello OSI*],
-        [*Cosa analizza*],
-        [*Esempio criteri*],
-      ),
-      table.hline(stroke: 0.5pt),
+      inset: (x: 6pt, y: 5pt),
+      stroke: (x, y) => (top: if y <= 1 { 0.5pt } else { 0.25pt }),
+      table.header([*Componente*], [*Livello OSI*], [*Cosa analizza*], [*Esempio criteri*]),
       ..summary_rows.flatten(),
-      table.hline(stroke: 0.8pt),
-    )
-  },
-  caption: [Confronto tra dispositivi di filtraggio e rilevamento lungo lo stack OSI.],
-) <table:summary_devices>
+      table.hline(stroke: 0.5pt),
+    ),
+    caption: [Confronto tra dispositivi di filtraggio e rilevamento lungo lo stack OSI.],
+  ) <table:summary_devices>
+]
 
 A complemento dei sistemi di difesa attiva e passiva si utilizzano infine gli *honeypot*: sistemi esca privi di qualsiasi funzione produttiva, progettati per attirare gli attaccanti mediante informazioni fittizie all'apparenza preziose. Poiché nessun utente legittimo ha motivo di contattarli, qualsiasi tentativo di accesso rappresenta quasi certamente una scansione o un attacco. Gli honeypot perseguono tre obiettivi: distogliere l'attaccante dai sistemi critici reali, raccogliere informazioni sulle sue tecniche di attacco e trattenerlo abbastanza a lungo da consentire una risposta adeguata. Si distinguono in due categorie:
 - *Honeypot a bassa interazione*: emulano soltanto alcuni servizi di rete; sono economici e sicuri da gestire, ma raccolgono informazioni limitate (prevalentemente scansioni e attacchi automatizzati).
