@@ -3496,4 +3496,46 @@ La *qualità di un RS* si articola su diversi livelli: qualità dei dati (ossia 
 Nella progettazione emergono *compromessi* tra qualità delle raccomandazioni e sforzo di elicitazione, costo dell'arricchimento dei dati e complessità computazionale. In particolare, il sistema ha bisogno di raccogliere abbastanza informazioni per apprendere le preferenze dell'utente e migliorare l'utilità delle raccomandazioni, ma raccogliere informazioni aggiunge un peso sull'utente e può influire negativamente sull'esperienza d'uso.
 L'aumento delle opzioni di voto accresce lo sforzo di valutazione dell'utente e il rumore, mentre una scala di valutazione con maggiore precisione migliora l'accuratezza.
 == Valutazione off-line
-
+Esistono due tecniche di valutazione: la *valutazione centrata sul sistema (system-centric evalutation, off-line)* e la *valutazione centrata sull'utente (user-centric evaluation, on-line)*. \
+Nella *valutazione off-line*, il sistema viene valutato rispetto a un _dataset_ di _ground truth_ di opinioni già predisposto, senza che gli utenti interagiscano con il sistema sotto test, confrontando l'opinione stimata dal RS con i giudizi raccolti in precedenza da utenti reali. Nella *valutazione on-line*, invece, gli utenti interagiscono con un recommender system in esecuzione, ricevono raccomandazioni e forniscono feedback raccolto tramite *analisi soggettiva (esplicita)*, come interviste o questionari, o *analisi oggettiva comportamentale (implicita)*, come l'analisi dei log di sistema, studi di laboratorio o studi sul campo e confronti A/B tra sistemi alternativi.
+=== Partizionamento del dataset e della User-Rating-Matrix (URM)
+Per la valutazione off-line, il dataset viene suddiviso distinguendo la _ground truth_ (item rilevanti e non rilevanti) e gli item raccomandati. Le metriche di valutazione off-line richiedono di partizionare la *user-rating-matrix (URM)* in tre parti: *Traning, Tuning* e *Testing*, che devono essere disgiunte, altrimenti non sono partizioni. \
+Le tecniche di partizionamento della URM presentate sono:
+- *Hold-out*: un insieme casuale di valutazioni viene trattenuto dalla URM per costituire il _test set_ (ad esempio $(100 - x)percent$), mentre le restanti ($x percent$) formano il _training set_: questa tecnica modifica i profili utente e può comportare _overfitting_ perchè gli utenti testati non sono del tutto sconosciuti al modello.
+- *K-fold*: gli utenti della URM vengono divisi in $K$ partizioni, usando $K - 1$ partizioni per il _training_ e la partizione rimanente per il _test_, così che gli utenti testati siano sconosciuti al sistmea perchè non usati per costruire il modello.
+- *Leave-one-out*: durante il _testing_, per ciascun utente si testa un item valutato alla volta dal _test set_
+=== Qualità off-line e accuratezza
+Con l'analisi off-line si cercano di misurare *Accuracy, Confidence, Coverage, Diversity, Novelty, Serendipity* e *Stability and Consistency*. \
+L'*accuratezza* confronta le raccomandazioni con un insieme predefinito di opinioni corrette degli utenti sugli item (_ground truth_) e impiega metodi diversi a seconda dell'obiettivo: *errore* (quale valutazione un utente assegna a un item), *classificazione* (quali item interessano a un utente) o *ranking* (qual è l'ordinamento degli item dal più interessante al meno interessante per un utente). \
+Per la *predizione delle valutazioni degli utenti (metriche di errore)*, introduciamo il concetto di *RMSE (Root Mean Squared Error)* e *MAE (Mean Average Error)* sul test set $T$.
+$
+"RMSE" = sqrt((sum_(u, i in T) (r_(u i) - hat(r)_(u i))^2)/(abs(T))) quad "MAE" = (sum_(u, i in T) abs(r_(u i) - hat(r)_(u i)))/(abs(T))
+$
+ove:
+- $r_(u i)$ è la valutazione dell'utente $u$ per l'item $i$ e $hat(r)_(u i)$  è la valutazione stimata, sotto l'ipotesi che le valutazioni mancanti siano _missing-at-random_ (implicita nel testare sulle sole osservazioni osservate). \
+Per *raccomdare item interessanti (metriche di classificazione)*, vengono definite *precision, recall* e *fallout*:
+$
+"precision" &= (hash "relevant recommended items")/(hash "recommended items") \
+"recall" &= (hash "relevant recommended items")/(hash "tested relevant items") \
+"fallout" &= (hash "irrelevant recommended items")/(hash "tested irrelevant items")
+$
+Sotto l'ipotesi *All-Missing-As-Negative (AMAN)*, tutte le valutazioni mancanti sono considerate non rilevanti e la precisione calcolata con ipotesi AMAN sottostima la precisione reale sui dati completi non noti. \
+*INSERIRE ESEMPIO SLIDE 62 e 63* \
+Per combinare recall e precision, introduciamo il concetto di *Mean Average Precision (MAP)* e l'*F-measure* (media armonica tra precision e recall):
+$
+F_1 = (2 times "precision" times "recall")/("precision" + "recall")
+$
+È bene anche considerare l'*Item Popularity Bias*: i dataset sbilanciati contengono molti item popolari, che vengono raccomandati facilmente anche da algoritmi banali, portando a scarsa novità e serendipity, bassa utilità per utenti e fornitori e apprendimento anche dei modelli sofisticati sulla maggioranza delle valutazioni. \
+Quando agli utenti viene presentata una *lista ordinata di raccomandazioni*, si usano le *metriche di ranking*, che dipendono dalla disponibilità di un ordinamento di riferimento (_true ranking_):
+- *Normalized Discounted Cumulative Gain (NDCG)*, indicata come rapporto tra CDG e $"CDG"_("IDEAL")$: $ "NDCG" = ("CDG")/("CDG"_("IDEAL")) $
+- *Spearman's Rho*, calcolato sul rango reale $r_(u i)$ e sul rango stimato $r'_(u i)$dell'item $i$ per l'utente $u$ (con media $overline(r)$, $overline(r')$ e deviazione standard std), che non gestisce bene gli ordinamenti parziali: $ rho = 1/(hash "users")(sum_i (r_(u i) - overline(r)(r'_(u i) - overline(r'))))/("std"(r_(u i))"std"(r'_(u i))) $
+- *Kendall's Tau*, basato sul numero di coppie concordanti $C$ e discordanti $D$ e sulle coppie con lo stesso rango reale $I$ o stimato $I'$, con l'osservazione che uno scambio tra la posizione 1 e la 2 è considerato grave quanto uno scambio tra la posizione 1000 e 1001: $ tau = (C - D) / (sqrt((C + D + I)(C + D + I')))$
+=== Coverage, Diversity, Novelty, Serendipity e Stability/Consistency
+Oltre all'accuratezza, la valutazione off-line considera altre dimensioni di qualità:
+- *Coverage*: percentuale di item per cui il recommender system è in grado di fornire predizioni. Si distingue in *predicition coverage (potential)*, percentuale di item raccomandabili agli utenti, proprietà progettuale dell'algoritmo, e *catalogue converage (de-facto)*, percentuale di item effettivamente raccomandati almeno una volta agli utenti, misurata come unione degli item raccomandati per ciascun utente testato. La coverage può aumentare a scapito di una riduzione dell'accuratezza.
+- *Diversity*: dissimilarità tra gli item all'interno della stessa lista, misurabile tramite la distanza media tra coppie di item su una lista di lunghezza $N$: $ "diversity" = (sum_(i, j) "distance"(i, j)) / (N(N - 1))$ \
+Viene definita anche la *temporal diversity*, ossia la diversità delle liste di raccomdanzione top-$N$ nel tempo, che misura quanto gli stessi item non vengano raccomandati ripetutamente allo stesso utente ed è in contrato con la consistency: $ "diversity" = (abs(L_("NOW") backslash L_("PREVIOUS")))/(N) $ \
+dove $L_("NOW")$ è la lista degli item raccomandati ora e $L_("PREVIOUS")$ è la lista degli item raccomandati in passato.
+- *Novelty*: misura quanto le raccomandazioni possano essere pecepite come nuove dagli utenti, definita come il rapporto tra il numero di item rilevanti e sconosciuti raccomandati e il numero di item rilevanti raccomandati, e ritenuta difficile da misurare. Esistono anche due approssimazioni: una *distance based* (Novelty $approx$ Diversity, poichè raccomdanzioni diverse aumentano la probabilità di raccomandazioni nuove) e una *discovery based* (Novelty $approx 1 backslash$ Popularity, dove l'impopolarità corrisponde alla novità sull'intero insieme di utenti e $"Popularity"(i)$ è la percentuale di utenti che hanno valutato l'item $i$): $ "novelty" = (sum_(i in "hits") log_2(1 backslash "popularity"(i)))/(hash "hits") $
+- *Serendipity*: raccomandazioni inaspettate, sorprendenti e interessanti che l'utente non avrebbe altrimenti scoperto, dove le raccomandazioni inaspettate sono intese come differenza tra il numero di raccomandazioni dell'algoritmo testato e quelle di un algoritmo \"ovvio\", collocandosi all'intersezione tra rilevanza e novità.
+- *Stability and Consistency*: la *stability* è il grado di cambiamento nelle valutazioni predette quando il profilo dell'utente viene esteso con nuove valutazioni stimate, misurabile tramite _mean absolute shift (MAS)_ o _root mean squared shift (RMSS)_, mentre la *consistency* è il grado di cambiamento nella lista raccomandata quando il profilo dell'utente viene esteso con nuovi item raccomandati ed è posta in realzione all _temporal diversity_ #figure(image("images/stability.png", width: 70%))
