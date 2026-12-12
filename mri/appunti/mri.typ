@@ -2568,6 +2568,109 @@ image("images/learning_curve.png", width: 70%),
 caption: [Curva di apprendimento]
 )
 = Introduzione a LLM e prompting
+== Language model e LLM
+=== Previsione della parola successiva e definizione di language model
+Per chiarire cosa fa un _language model_, consideriamo due esempi. Se si chiede come completare \"_La capitale della Francia è_\", quasi tutti scrivono \"_Parigi_\", mentre per \"_Stamattina colazione ho preso_\" le risposte variano da persona persona. Quindi, alcune continuazioni risultano più probabili di altre e un _language model_ stima proprio questa probabilità con dei numeri.  \
+Un language model prevede le parole in arrivo: a partire dall'inizio di una frase, assegna una probabilità a ogni possibile parola successiva del vocabolario, incluse quelle più improbabili. Un language model può attribuire una probabilità anche a una frase intera; mentre i primi modelli contavano quante volte una parola seguiva un'altra nei testi, gli LLM effettuano questa stessa stima mediante una rete neurale, mantenendo identico il compito di prevedere la parola successiva.
+=== Definizione di LLM
+Un _Large Language Model (LLM)_ è un language model molto grande, il cui compito resta invariato, e ciascuna delle tre parole ne esprime un aspetto costitutivo. _Language_ indica che il modello opera sul testo suddiviso in porzioni chiamate _token_; _Model_ indica che si tratta di una rete neurale di tipo _Transformer_ che calcola le probabilità; _Large_ indica che possiede moltissimi parametri addestrati su migliaia di miliardi di token. In sintesi, un language model assegna una probabilità a ogni possibile parola successiva e un LLM è un language model molto grande, restando aperta la questione di chi scriva le regole per calcolare tali probabilità.
+== Machine learning e reti neurali
+=== Regole scritte a mano, machine learning e limiti delle regole manuali
+Nel caso di *regole scritte a mano* una persona pensa e redice ogni regola. Ad esempio sul problema delle classificazione delle e-mail (spam oppure no), una possibile regola scritta a mano potrebbe essere `SE contiene "viagra" ALLORA spam"`. Nel caso di *machine learning* una persona fornisce esempi, in questo caso e-mail già etichettate come spam o non spam, e l'addestramento estrae un modello e il modello decide sulle e-mail nuove. \
+Se uno spammer scrive \"_V!agra_\" al posto di Viagra, un filtro basato su regole scritte a mano non fa scattare la regola e richiede che qualcuno ne scriva una nuova. Un filtro basato su _machine learning_ può anch'esso sbagliare sulle e-mail nuove, ma per aggiornarlo bastano nuovi esempi, aggiungendo le e-mail nuove e ripetendo l'addestramento. Poichè le regole di una lingua sono troppo numerose e ricche di ecceszioni per essere scritte a mano, i language model vengono appresi dai testi.
+=== Apprendimento supervisionato, reti neurali, addestramento e inferenza
+Un filtro che apprende dagli esempi rientra nell'*apprendimento supervisionato*, dove per ciascun esempio la risposta corretta è già nota. Il _training set_ è l'insieme deglie sempi etichettati. Nell'esempio delle e-mail, ogni e-mail è rappresentata da numeri detti _feature_, come il conteggio di determinate parole; il modello è una funzione che calcola dalle feature la probabilità che l'e-mail sia spam; l'addestramento regola i pesi per ridurre l'errore sul training set; su una nuova e-mail il modello calcola la probabilità e, se supera 0.5, la classifica come spam. \
+Ciò che il modello ha appreso risiede nei valori dei pesi, lo stesso principio che vale per le reti neurali. \
+Una *rete neurale* riceve numeri e restituisce numeri, e ciò che ha appreso è racchiuso nei pesi. Un esempio di rete neurale ridotta è la seguente.
+#figure(
+image("images/rete_neurale.png", width: 70%),
+caption: [Un esempio di rete neurale ridotta]
+)
+Ogni unità calcola una somma pesata dei numeri in ingresso, aggiunge un termine costante e applica una funzione non lineare; ogni collegamento ha un peso, e i pesi sono i parametri del modello a cui ci si riferisce quando si parla di miliardi di parametri; il _deep learning_ consiste nell'impiegare molti strati in successione, ciascuno operante sull'output del precedente. \
+Durante l'*addestramento* di una rete neurale, ripetuto su moltissimi esempi, la rete genera una previsione che viene confrontata con la risposta giusta per determinare l'errore e aggiustare un poco i pesi a ogni ciclo tramite _backpropagation_ con discesa del gradiante, così da ridurre l'errore. Durante l'*uso (inferenza)*, come accade ogni volta che si scrive a un chatbot, su un nuovo input i pesi rimangono fermi e la rete esegue soltanto il calcolo.
+=== Self-supervision e gerarchia AI/ML/DL/LLM
+Attraverso la *self-supervision*, da una singola frase si ottengono tanti esempi quante sono le parole da prevedere. Sulla frase \"_La capitale della Francia è Parigi_\", il contesto in ingresso si estende via via da \"La\" (con parola giusta _capitale_), a _La capitale_ (con parola giusta _della_) e così via fino a _La capitale della Francia è_ (con parola giusta _Parigi_). Poichè la risposta corretta è la parola che segue nel testo, non occorrono etichette scritte a meno e l'addestramento può avvenire su migliaia di miliardi di token raccolti dal web. \
+Nella gerarchia tra *intelligenza artificiale, machine learning, deep learning* e *LLM*, l'intelligenza artificiale comprende macchine che svolgono compiti che richiedono intelligenza, il _machine learning_ riguarda modelli addestrati sui dati, il _deep learning_ riguarda reti neurali con molti strati e l'LLM è una rete profonda che prevede il token successivo. La tassonomia è mostrata nella seguente figura.
+#figure(
+image("images/gerarchia_ai.png", width: 70%),
+)
+== Token, vocabolario ed embedding
+=== Tokenizzazione, Byte Pair Encoding e confronto tra lingue
+Per convertire il testo in numeri in ingresso, e svolgere il percorso inverso dai numeri a un pezzo di testo in uscita, occorre compiere due scelte: in quali pezzi suddividere la frase e quale numero assegnare a ciascun pezzo. Le alternative per suddividere una frase in token sono;
+- *Caratteri*: nessuna parola resta fuori dal vocabolario, ma l'unità è troppo piccola e le sequenze risultano molto lunghe.
+- *Parole*: l'insieme delle parole non è chiuso e, all'aumentare del testo letto, emergono continuamente parole nuove mai viste.
+- *Subword*: la frase viene suddivisa in pezzi di parola, lasciando come singolo token le parole frequenti e componendo le parole rare o mai viste con pezzi noti; questa è la soluzione adottat dagli LLM.
+Il *Byte Pair Encoding (BPE)* opera in quattro passaggi:
++ Si parte dai singoli caratteri.
++ Si contano le coppie di pezzi adiacenti in molti testi senza attraversare i confini tra parole.
++ La coppia più frequentre diventa un nuovo pezzo.
++ Si ripete il ciclo per un numero fissato di volte.
+Il vocabolario finale è dato dai simboli inziali più un nuovo pezzo per ogni unione.
+#let rows = (
+  ([], [], `g  a  t  t  o`),
+  ([t + t #sym.arrow.r *tt*], [18], `g  a  tt  o`),
+  ([tt + o #sym.arrow.r *tto*], [16], `g  a  tto`),
+  ([a + tto #sym.arrow.r *atto*], [13], `g  atto`),
+  ([g + atto #sym.arrow.r *gatto*], [5], `gatto`),
+)
+
+#figure(
+  table(
+    columns: (auto, auto, auto),
+    align: left + horizon,
+    inset: (x: 10pt, y: 7pt),
+    // only horizontal lines
+    stroke: none,
+    table.hline(stroke: 0.8pt),
+    table.header([*Unione*], [*Volte*], [*«gatto» diventa*]),
+    table.hline(stroke: 0.5pt),
+    ..rows.flatten(),
+    table.hline(stroke: 0.8pt),
+  ),
+  kind: table,
+  caption: [
+    Esempio calcolato su cinque parole: gatto ×5, matto ×4, fatto ×4, tatto ×3, gatti ×2. Dopo quattro unioni «gatto» è un pezzo unico, «gatti» resta g + a + tt + i. Il pezzo «atto» serve anche per «matto» e «fatto».
+  ],
+)
+Consideriamo il seguente esempio:
+#let tok(s) = box(
+  stroke: 0.4pt,
+  inset: (x: 3pt, y: 3pt),
+  radius: 2pt,
+  raw(s),
+)
+
+#let line(label, tokens, n) = (
+  label,
+  tokens.map(tok).join(h(2pt)),
+  [*#n token*],
+)
+
+#set text(size: 9pt)
+
+#table(
+  columns: (auto, 1fr, auto),
+  align: (left + horizon, left + horizon, right + horizon),
+  inset: (x: 8pt, y: 8pt),
+  stroke: none,
+  ..line(
+    [Inglese · GPT-2],
+    ("The", "_capital", "_of", "_France", "_is", "_Paris"),
+    6,
+  ),
+  ..line(
+    [Italiano · GPT-2],
+    ("La", "_capit", "ale", "_de", "lla", "_Franc", "ia", "_è [1/2]", "[2/2]", "_Par", "igi"),
+    11,
+  ),
+  ..line(
+    [Italiano · GPT-4o],
+    ("La", "_capitale", "_della", "_Francia", "_è", "_Par", "igi"),
+    7,
+  ),
+)
+Notiamo che restano interi i pezzi frequenti *nei testi usato* per costruire il vocabolario. Se sono quasi tutti in inglese, l'italiano viene spezzato. Una frase divisa in più token richiede più calcolo.
+=== Vocabolario, limiti degli ID e dei vettori one-hot, embedding e posizione
 = Recommender Systems
 == Information Overload
 Con il passare del tempo la crescita continua dei dati digitali ha un impatto sull'attività quotidiana degli utenti. Una statistica aggiornata al 2026 calcola che il volume annuo di dati generati nel mondo raggiunge circa 274.4 ZB a fronte di una capacità di storage installata nel 2026 di circa 13 ZB. \
