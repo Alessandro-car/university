@@ -1665,7 +1665,7 @@ Per un dato collegamento, il protocollo del livello di collegamento è realizzat
   caption: [Adattatore di rete]
 )
 Dal lato del mittente, il controller prende un datagramma, creato e memorizzato nella memoria dell'host dai livelli più alti della pila di protocolli, lo incapsula in un frame a livello di collegamento riempiendone i vari campi dell'intestazione (inclusi i bit di controllo degli errori) e lo trasmette sul canale di comunicazione, seguendo il protocollo di accesso al canale. Dall'altro lato, un controller riceve l'intero frame, verifica eventuali errori, estrae il datagramma e lo consegna al livello di rete. \
-Le componenti software del livello di collegamento implementano tipicamente le funzion
+Le componenti software del livello di collegamento implementano tipicamente le funzionalità del livello più alto, come l'assemblaggio delle informazioni di indirizzamento e l'attivazione dell'hardware del controller. Dal lato del ricevente, il software del livello di collegmaento risponde agli interrupt del controller, effettua la gestione di condizioni di errore e il passaggio del datagramma fino al livello di rete.
 == Tecniche di rilevazione e correzione degli errori
 Consideriamo la seguente figura:
 #figure(
