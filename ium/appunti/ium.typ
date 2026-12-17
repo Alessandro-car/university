@@ -2504,7 +2504,7 @@ All'interno di `<head>` si trovano le informazioni di intestazione, che non sono
 <meta name="author" content="Giuseppe Desolda">
 ```
 
-Anche in questo caso HTML4 era più prolisso: per dichiarare la codifica dei caratteri occorreva scrivere `<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">`. Come riferimento per approfondire si può consultare http://www.w3schools.com/html/default.asp.
+Anche in questo caso HTML4 era più prolisso: per dichiarare la codifica dei caratteri occorreva scrivere `<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">`.
 
 == Struttura della pagina con HTML5
 
