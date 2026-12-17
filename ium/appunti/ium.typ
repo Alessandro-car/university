@@ -2461,3 +2461,622 @@ Questa logica è la stessa che ritroviamo nei diversi metodi del modulo: il _gra
   [*Risposte fisiologiche*], [User-based], [Ricercatori con apparecchiature speciali], [Misurare movimenti oculari e reazioni emotive durante l'uso], [Servono apparecchiature specializzate],
   table.hline(),
 )
+= HTML5 e CSS3
+Inizialmente le pagine Web erano semplici ipertesti senza media complessi. L'evoluzione degli utenti e della velocità di connessione hanno portato nuovi bisogni, inizialmente aggirati con altre tecnologie, come _Flash_. \
+Attualmente, HTML5 e CSS3 forniscono un supporto per sviluppare siti e applicazioni Web. \
+I vantaggi dell'HTML5 sono i seguenti.
++ *Interattività*: senza l'ausilio di plugin esterni, valida sia per le animazioni grafiche, sia per video streaming e music player.
++ *Pulizia del codice* importante per una facilità di lettura da parte dei motori di ricerca e leggerezza delle pagine.
++ *Semantica intuitiva* grazie ai nuovi TAG di formattazione dove poter etichettare quella determinata porziione di sito in header, nav, ecc.
++ *Form efficaci* per la comunicazione con l'utente.
++ *Compatibilità* con tutti i browser.
++ *Cache non in linea* per poter usufruire del sito web anche in modalità offline.
++ *Abbandono dei cookie* sostituiti dal SessionStorage e LocalStorage per una velocità di memorizzazione e per apertura del sito ancora più performante.
++ *La Geolocalizzazione* applicabile in ogni parte del sito, dalla compilazione automatica per la provenienza del visitatore del nei form al tracciamento per i tablet.
++ *SEO con i Microdata* per inserire nei motori di ricerca molte più informazioni oltre che al classico title e description, che portano grande visibilità in serp
++ *Fogli di stile modern* che, grazie al CSS3, non avranno bisogno di un supporto esterno per arrotondare gli angoli dei pulsanti, creare ombreaggiature, ecc.
+== Semantica dell'HTML5
+Per semantica si intende il significato che un tag attribuisce al proprio contenuto. Prima di HTML5, la pagina, racchiusa nel tag `<html>`, veniva divisa in aree logiche per mezzo di una serie di tag. Agli inizi lo si faceva con le tabelle, una soluzione tutt'altro che ideale: il layout non era responsive, il caricamento risultava lento (soprattutto con tabelle annidate) e le strutture più elaborate diventavano difficili da gestire. Successivamente le tabelle furono rimpiazzate dai `<div>`, contenitori generici.
+
+=== Il Doctype
+
+Una prima semplificazione introdotta da HTML5 riguarda la dichiarazione del tipo di documento, che oggi si riduce a una sola breve riga:
+
+```html
+<!DOCTYPE html>
+```
+
+In HTML4 era invece molto più verbosa:
+
+```html
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN"
+  "http://www.w3.org/TR/html4/strict.dtd">
+```
+
+=== L'intestazione e i meta tag
+
+All'interno di `<head>` si trovano le informazioni di intestazione, che non sono visibili nel corpo della pagina. Qui si colloca il titolo, mostrato sulla scheda del browser, e qui si trovano i tag `<meta>`, tra cui quelli per la descrizione e le parole chiave, utili alla SEO. Nella stessa sezione vengono spesso inseriti buona parte del codice JavaScript, che rende dinamica la pagina, e le regole CSS per la formattazione.
+
+```html
+<meta charset="UTF-8">
+<meta name="description" content="Esercizio di IUM Pagina personale">
+<meta name="keywords" content="personale,esami,hobby,email">
+<meta name="author" content="Giuseppe Desolda">
+```
+
+Anche in questo caso HTML4 era più prolisso: per dichiarare la codifica dei caratteri occorreva scrivere `<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">`. Come riferimento per approfondire si può consultare http://www.w3schools.com/html/default.asp.
+
+== Struttura della pagina con HTML5
+
+Vediamo ora i tag con cui HTML5 permette di dare alla pagina una struttura dotata di significato.
+
+=== `<article>`
+
+Il tag `<article>` racchiude un contenuto indipendente e autosufficiente. Ha senso usarlo quando quel contenuto potrebbe essere distribuito anche separatamente dal resto del sito, per esempio condiviso su un social network: è il caso di un post di un forum o di un blog, di una notizia o di un commento.
+
+```html
+<article>
+  <h1>Google Chrome</h1>
+  <p>Google Chrome is a free, open-source web browser developed by Google,
+  released in 2008.</p>
+</article>
+```
+
+=== `<header>`
+
+Il tag `<header>` rappresenta l'intestazione di un documento o di una sua sezione, per cui nella stessa pagina ne possono comparire diversi. C'è però un vincolo: non può trovarsi all'interno di un `<footer>`, di un `<address>` o di un altro `<header>`.
+
+```html
+<header>
+  <h1>Algoritmo Pippo</h1>
+  <p>Scritto da Marco Rossi</p>
+  <p>Pubblicato il 29-05-2012</p>
+</header>
+```
+
+=== `<body>`
+
+Il tag `<body>` definisce il corpo del documento e contiene tutti gli elementi della pagina: testo, collegamenti ipertestuali, immagini, tabelle, liste e così via.
+
+```html
+<html>
+  <head>
+    <title>Title of the document</title>
+  </head>
+  <body>The content of the document......</body>
+</html>
+```
+
+=== `<section>`
+
+Il tag `<section>` indica una sezione generica, cioè un raggruppamento tematico di contenuti, che in genere si apre con un titolo.
+
+```html
+<section>
+  <h1>WWF</h1>
+  <p>The World Wide Fund for Nature (WWF) is....</p>
+</section>
+```
+
+=== `<aside>`
+
+Quando si vogliono aggiungere informazioni di contorno rispetto al contenuto principale si usa `<aside>`. Nell'esempio, a una frase su una visita all'Epcot Center si affianca un riquadro che spiega di che cosa si tratta.
+
+```html
+<p>My family and I visited The Epcot center this summer.</p>
+<aside>
+  <h4>Epcot Center</h4>
+  <p>The Epcot Center is a theme park in Disney World, Florida.</p>
+</aside>
+```
+
+=== `<footer>`
+
+Il tag `<footer>` rappresenta il piè di pagina e, come per le intestazioni, se ne possono avere più di uno. Può contenere, ad esempio, un menu di navigazione, realizzato con `<nav>`, e l'indicazione dell'ente a cui appartiene il sito.
+
+```html
+<footer>
+  <nav>
+    <ul>
+      <li><a href="ricerche.html">Ricerche</a></li>
+      <li><a href="chisiamo.html">Chi siamo</a></li>
+      <li><a href="contatti.html">Contatti</a></li>
+    </ul>
+  </nav>
+  <p>Università degli studi di Padova 2012</p>
+</footer>
+```
+
+== Contenuti della pagina HTML5
+
+Definita la struttura, passiamo agli elementi che la riempiono.
+
+=== `<figure>` e `<figcaption>`
+
+Il tag `<figure>` serve a inserire immagini, diagrammi o porzioni di codice, mentre `<figcaption>` vi associa una didascalia. Sull'immagine sono importanti l'attributo `title`, che mostra un titolo al passaggio del mouse, e gli attributi `width` e `height`, che ne fissano larghezza e altezza.
+
+```html
+<figure>
+  <img src="http://collab.di.uniba.it/howtoreach/dib-bari.jpg" alt="DIB">
+  <figcaption>La sede del DIB all'esterno.</figcaption>
+</figure>
+```
+
+=== Le liste: `<ul>` e `<ol>`
+
+HTML distingue le liste non ordinate, `<ul>`, dalle liste ordinate, `<ol>`. In entrambi i casi le singole voci sono definite dal tag `<li>`. In una lista ordinata, l'attributo `start` permette di scegliere il numero da cui partire: nel secondo esempio la numerazione va da 50 a 52.
+
+```html
+<ul>
+  <li>Coffee</li>
+  <li>Tea</li>
+  <li>Milk</li>
+</ul>
+
+<ol start="50">
+  <li>Coffee</li>
+  <li>Tea</li>
+  <li>Milk</li>
+</ol>
+```
+
+=== `<button>`
+
+Il tag `<button>` crea un pulsante cliccabile. A differenza del tag `<input>`, al suo interno si può inserire un contenuto, come un testo o un'immagine.
+
+```html
+<button type="button" onclick="alert('Hello world!')">Click Me!</button>
+```
+
+== Web Form in HTML5
+
+Un capitolo importante riguarda i moduli. Prima di HTML5 l'attributo `type` dell'elemento `<input>` supportava dieci valori, come `text`, `button` o `radio`; la nuova specifica ne supporta 23.
+
+=== I campi di ricerca, email, URL e telefono
+
+Il tipo `search` cambia aspetto a seconda del browser e del sistema operativo: in Safari e Chrome, non appena si scrive qualcosa, compare una piccola X che svuota il campo, e in Safari su macOS il campo ha i bordi arrotondati.
+
+```html
+<form name="ricerca" method="post" action="/search">
+  <label>Cerca:
+    <input type="search" name="keyword" autocomplete="on"
+           placeholder="HTML, CSS, ..." required maxlength="50">
+  </label>
+  <input type="submit" value="Ricerca">
+</form>
+```
+
+Il tipo `email` è pensato per gli indirizzi di posta elettronica: il browser ne controlla la correttezza prima dell'invio e segnala l'errore, senza bisogno di JavaScript. Con l'attributo booleano `multiple` si possono inserire più indirizzi nella stessa casella. Il tipo `url` si comporta allo stesso modo con gli indirizzi web.
+
+```html
+<input type="email" name="email" placeholder="email@domain.ext">
+<input type="url" name="url" placeholder="http://mywebsite.com">
+```
+
+Il tipo `tel`, invece, non effettua controlli sul valore inserito; il suo vantaggio è che sugli smartphone, come l'iPhone, apre una tastiera dedicata ai numeri telefonici.
+
+```html
+<input type="tel" name="tel">
+```
+
+=== I campi numerici
+
+Il tipo `number` accetta valori numerici, offre due frecce per incrementarli o decrementarli e sui dispositivi mobili richiama una tastiera numerica. Dispone di tre attributi: `min`, `max` e `step`.
+
+```html
+<input type="number" name="peso" min="10" max="200" step="0.1" value="70.5">
+```
+
+=== Date e orari
+
+Prima di HTML5, per gestire date e orari bisognava ricorrere a supporti esterni, per esempio JavaScript. Oggi abbiamo `date` per le date, `month` per i mesi, `week` per le settimane, `time` per l'ora e `datetime-local` per data e ora senza fuso orario. Esisteva anche `datetime`, con fuso orario, che però è stato rimosso dallo standard. Per questi campi, `min` e `max` indicano il minimo e il massimo valore accettato, mentre `step` ne stabilisce la granularità.
+
+```html
+<label>Date <input type="date" name="mydate"></label>
+<label>Time <input type="time" name="mytime"></label>
+```
+
+=== Il selettore di colore
+
+Il tipo `color` permette di scegliere un colore attraverso un'apposita finestra di selezione.
+
+```html
+<label>Di che colore è la tua macchina?
+  <input type="color" name="mycar">
+</label>
+```
+
+=== Suggerimenti con `<datalist>`
+
+Per far scegliere un'opzione da un elenco preimpostato si usava la combinazione dei tag `<select>` e `<option>`. HTML5 aggiunge l'elemento `<datalist>`, che non è un tipo di input ma un elenco di suggerimenti, collegato a un campo tramite l'attributo `list`. L'utente può scegliere una delle voci proposte oppure scrivere liberamente.
+
+```html
+<label>Che sistema operativo preferisci?
+  <input type="text" name="mood" list="OS">
+</label>
+<datalist id="OS">
+  <option value="Ubuntu">
+  <option value="Debian">
+  <option value="Kubuntu">
+</datalist>
+```
+
+=== I nuovi attributi
+
+HTML5 introduce anche diversi attributi per i campi dei moduli:
+
+- `autocomplete`, attivo di default (`on`), indica al browser se può compilare il campo in base alle compilazioni precedenti;
+- `autofocus`, booleano, assegna il focus a un determinato elemento del modulo;
+- `pattern` impone al valore un'espressione regolare;
+- `placeholder` mostra in grigio un testo di suggerimento, che scompare quando si inizia a scrivere;
+- `required` rende obbligatoria la compilazione del campo;
+- `novalidate`, che si applica al tag `<form>`, disattiva la validazione dell'intero modulo.
+
+=== Un esempio completo
+
+Mettiamo tutto insieme in un modulo di registrazione. Il tag `<fieldset>` raggruppa i campi e `<legend>` dà un titolo al gruppo. Il nome riceve subito il focus; nome, email e password sono obbligatori; il telefono è facoltativo. Il `pattern` della password richiede almeno cinque caratteri diversi dallo spazio, e il completamento automatico è disattivato.
+
+```html
+<form name="registrazione" method="post" action="/send">
+  <fieldset>
+    <legend>Registrati</legend>
+    <p>
+      <label for="nome">Nome*</label><br>
+      <input id="nome" type="text" name="nome" size="40"
+             placeholder="inserisci nome e cognome" autofocus required>
+    </p>
+    <p>
+      <label for="email">Email*</label><br>
+      <input id="email" type="email" name="email" size="40"
+             placeholder="tua@mail.it" required>
+    </p>
+    <p>
+      <label for="pass">Password*</label><br>
+      <input id="pass" type="password" name="pass" size="40"
+             placeholder="almeno 5 caratteri" required
+             pattern="(\s*(\S)\s*){5,}" autocomplete="off">
+    </p>
+    <p>
+      <label for="telefono">Telefono</label><br>
+      <input id="telefono" type="tel" name="telefono" size="40"
+             placeholder="inserisci un recapito telefonico">
+    </p>
+    <p><input type="submit" name="registra" value="Registra"></p>
+  </fieldset>
+</form>
+```
+
+== Video e audio in HTML5
+
+Una delle novità più significative è la possibilità di riprodurre video e audio senza software di terze parti come Flash, una svolta molto apprezzata anche da colossi come Apple, YouTube e Microsoft.
+
+=== `<video>`
+
+Il tag `<video>` è molto semplice e ricorda quello delle immagini. I formati supportati sono tre:
+
+- MP4, con codec video H.264 e codec audio AAC;
+- WebM, con codec video VP8 e codec audio Vorbis;
+- Ogg, con codec video Theora e codec audio Vorbis.
+
+Perché il video funzioni in tutti i principali browser, conviene fornirne più formati, ripetendo l'elemento `<source>` all'interno di `<video>`.
+
+Gli attributi principali sono i seguenti. `controls` attiva la barra dei comandi, con opzioni come lo schermo intero. `poster` indica un'immagine da usare come anteprima finché il video non parte; in sua assenza viene mostrato un fotogramma del video. `autoplay` avvia la riproduzione automaticamente, `loop` la fa ricominciare ogni volta che termina e `muted` la avvia senza audio; in pratica molti browser consentono l'avvio automatico solo se il video è muto. Infine, `width` e `height` fissano le dimensioni del player.
+
+L'attributo `preload` regola lo scaricamento anticipato: con `none` non si scarica nulla finché l'utente non preme play; con `metadata` si recuperano solo le informazioni essenziali, come durata e dimensioni; con `auto` si presume che l'utente voglia guardare il video, che viene quindi caricato in anticipo.
+
+```html
+<video controls autoplay muted>
+  <source src="http://www.quirksmode.org/html5/videos/big_buck_bunny.mp4"
+          type="video/mp4">
+  <source src="http://www.quirksmode.org/html5/videos/big_buck_bunny.ogv"
+          type="video/ogg">
+  <source src="http://www.quirksmode.org/html5/videos/big_buck_bunny.webm"
+          type="video/webm">
+</video>
+```
+
+=== `<audio>`
+
+Il tag `<audio>` funziona in modo analogo. Supporta i formati MP3, WAV e Ogg, permette di indicare più sorgenti con `<source>` e condivide con `<video>` gli attributi `src`, `preload`, `autoplay`, `loop` e `controls`.
+
+```html
+<audio controls>
+  <source src="http://alexandre.alapetite.fr/doc-alex/html5-audio/DTMF1000ms.mp3"
+          type="audio/mpeg">
+  <source src="http://alexandre.alapetite.fr/doc-alex/html5-audio/DTMF1000ms.ogg"
+          type="audio/ogg"
+          onerror="alert('Impossibile riprodurre il file audio')">
+</audio>
+```
+
+== Cascading Style Sheets 3
+
+I CSS, o fogli di stile, sono il linguaggio con cui si definisce la formattazione di documenti HTML, XHTML e XML. Le linee guida sul loro uso sono contenute nelle _Recommendations_ che il W3C pubblica a partire dal 1996. Il loro grande merito è aver separato i contenuti dalla formattazione: il codice diventa più chiaro, si può riutilizzare ed è più facile da mantenere. Un esempio si trova all'indirizzo http://www.w3schools.com/css/demo_default.htm.
+
+Rispetto alle versioni precedenti, CSS3 adotta un approccio modulare: ogni modulo copre un'area specifica e ha un proprio ciclo di vita e avanzamento. Per la compatibilità con i browser più vecchi esistono inoltre strategie di supporto alternativo.
+
+=== Sintassi e commenti
+
+Una regola CSS è composta da due parti: il _selettore_, che individua l'elemento HTML da stilizzare, e il _blocco di dichiarazioni_, cioè un insieme di coppie `proprietà: valore` separate da punto e virgola. I commenti si racchiudono tra `/*` e `*/` e possono estendersi su più righe.
+
+```css
+/* Questo è un commento */
+h1 { color: blue; font-size: 12px; }
+```
+
+=== Selettori di base
+
+I selettori più comuni sono tre: quello di elemento, che usa il nome del tag; quello di id, preceduto dal cancelletto; e quello di classe, preceduto dal punto.
+
+```css
+p       { text-align: center; color: red; }
+#para1  { text-align: center; color: red; }
+.center { text-align: center; color: red; }
+```
+
+Si possono anche combinare: `p.center` si applica solo ai paragrafi di classe `center`. Se invece più selettori condividono lo stesso stile, conviene raggrupparli separandoli con una virgola, anziché ripetere la stessa regola tre volte.
+
+```css
+h1, h2, p { text-align: center; color: red; }
+```
+
+Nel prossimo esempio il colore del testo, definito sul `body`, è rosso; il titolo `h1` è verde e il paragrafo di classe `ex` è blu.
+
+```css
+body { color: red; }
+h1   { color: #00ff00; }
+p.ex { color: rgb(0,0,255); }
+```
+
+=== Come inserire gli stili
+
+Esistono tre modi per collegare gli stili a una pagina. Il primo è il foglio di stile esterno, un file `.css` richiamato nell'intestazione:
+
+```html
+<head>
+  <link rel="stylesheet" type="text/css" href="mystyle.css">
+</head>
+```
+
+Il file `mystyle.css` conterrà poi le regole:
+
+```css
+hr   { color: sienna; }
+p    { margin-left: 20px; }
+body { background-image: url("images/background.gif"); }
+```
+
+Il secondo è il foglio di stile interno, in cui le stesse regole si scrivono dentro un tag `<style>` in `<head>`. Il terzo è lo stile _inline_, scritto direttamente nel tag:
+
+```html
+<p style="color:sienna;margin-left:20px;">This is a paragraph.</p>
+```
+
+Quest'ultimo è il modo peggiore, perché si perde il disaccoppiamento tra la struttura dei dati e la loro visualizzazione, che è uno degli scopi fondamentali dei CSS. Quando la stessa proprietà è definita in più punti, lo stile inline prevale su quelli interni ed esterni; tra regole interne ed esterne conta prima la specificità del selettore e, a parità, vince quella dichiarata per ultima.
+
+=== Selettori di attributo
+
+Questi selettori individuano gli elementi in base a un attributo, considerando tutto il suo valore o solo una parte. Hanno un costo in termini di prestazioni, perché stabilire a quali elementi applicare la regola rallenta il caricamento della pagina. CSS3 ne ha aggiunti tre a quelli già esistenti.
+
+La forma più semplice, `E[attribute]`, seleziona gli elementi di tipo `E` che possiedono l'attributo, qualunque sia il suo valore. La regola seguente colora di blu solo i paragrafi dotati di `id`.
+
+```css
+p[id] { color: blue; }
+```
+
+Con `E[attribute=value]` il valore deve coincidere esattamente. Qui la linea sopra il testo compare solo nei collegamenti il cui `href` è `#`.
+
+```css
+a[href="#"] { text-decoration: overline; }
+```
+
+Con `E[attribute~=value]` il valore è un elenco di parole separate da spazi, e almeno una deve essere uguale a `value`: un link con titolo "stile applicato" viene barrato, uno con titolo "stile diverso" no.
+
+```css
+a[title~="applicato"] { text-decoration: line-through; }
+```
+
+Con `E[attribute|=value]` il valore deve essere esattamente `value` oppure iniziare con `value` seguito da un trattino: `lorem-ipsum` corrisponde, `ipsum-lorem` no.
+
+```css
+a[title|="lorem"] { text-decoration: underline; }
+```
+
+Veniamo ai tre selettori introdotti da CSS3. `E[attribute^=value]` seleziona i valori che _cominciano_ per `value`; la distinzione tra maiuscole e minuscole conta, quindi `loremipsum` corrisponde e `lORemipsum` no. `E[attribute$=value]` seleziona i valori che _terminano_ per `value`: `loremIpsum` sì, `loremIpsumSit` no. Infine, `E[attribute*=value]` richiede che `value` compaia in un punto qualsiasi: cercando `Lorem`, `IpsumLoremIpsum` corrisponde, mentre `Ipsum lorem Ipsum`, con la l minuscola, no.
+
+```css
+img[title^="lorem"] { border: 5px solid red; }
+img[title$="Ipsum"] { border: 5px solid red; }
+img[title*="Lorem"] { border: 5px solid red; }
+```
+
+=== Pseudo-classi strutturali
+
+Le pseudo-classi strutturali applicano uno stile in base alla posizione dell'elemento nella struttura della pagina, e si scrivono con i due punti seguiti dal nome.
+
+- `E:first-child`, già presente nella specifica precedente, seleziona un elemento `E` che è il primo figlio del proprio genitore;
+- `E:last-child` seleziona un elemento `E` che è l'ultimo figlio del proprio genitore;
+- `E:empty` seleziona un elemento `E` senza figli, per cui un paragrafo che contiene del testo è escluso;
+- `E:root` identifica la radice del documento, che in HTML è `<html>`.
+
+Di conseguenza, le due regole seguenti agiscono sullo stesso elemento; la seconda ha però specificità maggiore.
+
+```css
+html  { margin: 3px; }
+:root { margin: 3px; }
+```
+
+=== Font ed effetti tipografici
+
+Con la proprietà `font-family` si elencano più font in ordine di preferenza: il browser prova il primo e, se non è disponibile, passa al successivo.
+
+```css
+p { font-family: Arial, Verdana; }
+```
+
+La proprietà `text-shadow` aggiunge un'ombra al testo senza ricorrere a immagini. Riceve quattro valori: lo scostamento lungo l'asse x, quello lungo l'asse y, il raggio di sfumatura (se è zero l'ombra è netta) e il colore dell'ombra.
+
+```css
+p {
+  text-shadow: 10px 10px 10px #C0E1FF;
+  font-size: 50px;
+}
+```
+
+Esistono molte altre proprietà per il testo: `color` per il colore; `text-align` e `vertical-align` per l'allineamento; `letter-spacing`, `word-spacing` e `line-height` per le spaziature; `text-decoration`, `text-transform` e `text-indent` per decorazioni, maiuscole e rientro della prima riga; `direction` e `unicode-bidi` per la direzione di scrittura; `white-space` per la gestione degli spazi.
+
+=== Il box model
+
+Ogni elemento può essere considerato un _box_, formato da quattro aree concentriche. Dall'interno verso l'esterno troviamo il _content_, che ospita testo o immagini; il _padding_, lo spazio tra contenuto e bordo; il _border_; e il _margin_, l'area trasparente che separa il box da ciò che lo circonda.
+
+```css
+div.ex {
+  width: 220px;
+  padding: 10px;
+  border: 5px solid gray;
+  margin: 0px;
+}
+```
+
+In questo esempio la larghezza totale si ottiene sommando il contenuto, il padding dei due lati e il bordo dei due lati:
+
+$ 220 + 10 + 10 + 5 + 5 = 250 "px" $
+
+esattamente quanto l'immagine di 250 pixel posta sopra il riquadro.
+
+=== Bordi, margini e padding
+
+La proprietà `border` imposta il bordo, il cui stile può essere `dotted`, `dashed`, `solid`, `double`, `groove`, `ridge`, `inset` oppure `outset`; gli ultimi quattro producono effetti tridimensionali che dipendono dal colore. Si possono definire separatamente colore, stile e spessore (`border-color`, `border-style`, `border-width`), anche per un singolo lato, come in `border-top-color`.
+
+Il margine è l'area vuota e trasparente all'esterno del bordo, mentre il padding è lo spazio all'interno del bordo, attorno al contenuto. Con lo sfondo giallo la differenza si vede bene: il margine resta trasparente, il padding è colorato.
+
+```css
+p { background-color: yellow; }
+p.margin {
+  margin-top: 100px;  margin-bottom: 100px;
+  margin-right: 50px; margin-left: 50px;
+}
+p.padding {
+  padding-top: 25px;   padding-bottom: 25px;
+  padding-right: 50px; padding-left: 50px;
+}
+```
+
+=== Dimensioni
+
+Con `width` e `height` si specificano le dimensioni di un elemento. Il valore `auto` lascia il calcolo al browser.
+
+```css
+img.normal { height: auto; }
+img.big    { height: 120px; }
+p.ex       { height: 100px; width: 100px; }
+```
+
+=== Posizionamento
+
+Di default gli elementi sono _static_, cioè seguono il normale flusso della pagina. Con `position: fixed` l'elemento viene posizionato rispetto alla finestra del browser e vi rimane anche quando si scorre.
+
+```css
+p.pos_fixed { position: fixed; top: 30px; right: 5px; }
+```
+
+Con `position: relative` l'elemento viene spostato rispetto alla posizione che avrebbe normalmente.
+
+```css
+h2.pos_left  { position: relative; left: -20px; }
+h2.pos_right { position: relative; left: 20px; }
+```
+
+Con `position: absolute`, infine, la posizione è calcolata rispetto al primo antenato che abbia un posizionamento diverso da `static`; se non ce n'è nessuno, si fa riferimento al blocco contenitore iniziale della pagina.
+
+```css
+h2 { position: absolute; left: 100px; top: 150px; }
+```
+
+=== Un esempio più complesso: una galleria
+
+Combinando queste proprietà si può costruire una piccola galleria di immagini. Ogni riquadro, con bordo blu, è affiancato al precedente grazie a `float: left`; sotto l'immagine c'è una descrizione centrata, e al passaggio del mouse compare un bordo blu anche attorno all'immagine.
+
+```css
+div.img { margin: 5px; padding: 5px; border: 1px solid #0000ff;
+          height: auto; width: auto; float: left; text-align: center; }
+div.img img { display: inline; margin: 5px; border: 1px solid #ffffff; }
+div.img a:hover img { border: 1px solid #0000ff; }
+div.desc { text-align: center; font-weight: normal; width: 120px; margin: 5px; }
+```
+
+```html
+<div class="img">
+  <a target="_blank" href="klematis_big.htm">
+    <img src="klematis_small.jpg" alt="Klematis" width="110" height="90">
+  </a>
+  <div class="desc">Add a description of the image here</div>
+</div>
+```
+
+=== Trasparenza
+
+La proprietà `opacity` rende un elemento semitrasparente; per Internet Explorer 8 e precedenti serviva anche `filter`. Con la pseudo-classe `:hover` si può riportare l'immagine alla piena opacità quando il mouse vi passa sopra, e con la stessa tecnica si può, per esempio, evidenziare un collegamento.
+
+```css
+img       { opacity: 0.4; filter: alpha(opacity=40); }
+img:hover { opacity: 1.0; filter: alpha(opacity=100); }
+a:hover   { background-color: yellow; }
+```
+
+=== Transizioni
+
+Le transizioni fanno passare gradualmente un elemento da uno stile a un altro. Nell'esempio, portando il mouse sul riquadro rosso, la sua larghezza cresce da 100 a 300 pixel in due secondi.
+
+```css
+div {
+  width: 100px;
+  height: 100px;
+  background: red;
+  -webkit-transition: width 2s; /* Safari da 3.1 a 6.0 */
+  transition: width 2s;
+}
+div:hover { width: 300px; }
+```
+
+=== Animazioni
+
+Le animazioni CSS3 sostituiscono quelle che un tempo si realizzavano con Flash, immagini animate o JavaScript. La regola `@keyframes` descrive come deve evolvere lo stile di un elemento. Nel caso più semplice si indica lo stato di arrivo, e l'elemento cambia gradualmente a partire dallo stile attuale. Per animazioni più complesse si usano le percentuali, che definiscono anche i momenti intermedi.
+
+```css
+@keyframes colore {
+  0%   { background: red; }
+  50%  { background: yellow; }
+  100% { background: green; }
+}
+div { animation: colore 4s; }
+```
+
+== Il JavaScript
+
+Accanto a HTML e CSS troviamo JavaScript, un linguaggio di programmazione multi-paradigma orientato agli eventi, standardizzato nel 1997 da ECMA. È ciò che rende il web interattivo, e il suo campo di applicazione va anche oltre, specialmente grazie ai linguaggi derivati come TypeScript. A questo proposito è nota la _legge di Atwood_: «any application that can be written in JavaScript, will eventually be written in JavaScript». JavaScript non fa parte del programma del corso, perché richiederebbe un corso intero; per chi volesse approfondire, una risorsa utile è www.w3schools.com/js.
+
+== Un bonus: i Microdata
+
+Concludiamo tornando alla semantica. I _Microdata_ permettono di inserire nella pagina dati semantici leggibili da una macchina, utili in particolare ai motori di ricerca. L'attributo `itemscope` delimita un oggetto, `itemtype` ne indica il tipo secondo il vocabolario di schema.org e `itemprop` ne identifica le singole proprietà.
+
+```html
+<div itemscope itemtype="https://schema.org/SoftwareApplication">
+  <span itemprop="name">Angry Birds</span> - REQUIRES
+  <span itemprop="operatingSystem">ANDROID</span><br>
+  <link itemprop="applicationCategory"
+        href="https://schema.org/SoftwareApplication">
+
+  <div itemprop="aggregateRating" itemscope
+       itemtype="https://schema.org/AggregateRating">
+    RATING: <span itemprop="ratingValue">4.6</span>
+    (<span itemprop="ratingCount">8864</span> ratings)
+  </div>
+
+  <div itemprop="offers" itemscope itemtype="https://schema.org/Offer">
+    Price: $<span itemprop="price">1.00</span>
+    <meta itemprop="priceCurrency" content="USD">
+  </div>
+</div>
+```
+
