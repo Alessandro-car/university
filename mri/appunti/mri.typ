@@ -2646,8 +2646,6 @@ Consideriamo il seguente esempio:
   [*#n token*],
 )
 
-#set text(size: 9pt)
-
 #table(
   columns: (auto, 1fr, auto),
   align: (left + horizon, left + horizon, right + horizon),
