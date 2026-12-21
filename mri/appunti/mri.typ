@@ -2945,11 +2945,11 @@ Consideriamo la seguente tabella.
 
 #align(center)[
   #table(
-    columns: (auto, 1fr, 1fr, 1fr, 1fr, 1fr),
+    columns: (auto, 1fr, 1fr, 1fr, 1fr),
     align: center + horizon,
     inset: (x: 10pt, y: 6pt),
     stroke: 0.5pt,
-    table.header([], [*Item1*], [*Item2*], [*Item3*], [*Item4*], [*Item5*]),
+    table.header([], [*Item1*], [*Item2*], [*Item3*], [*Item4*]),
     ..rows
       .map(r => (
         [*#r.at(0)*],
