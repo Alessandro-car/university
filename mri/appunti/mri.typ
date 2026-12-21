@@ -3408,6 +3408,7 @@ Sulla base di questo possiamo categorizzare i CBRS in base alla categoria delle 
   raw(t),
 )
 
+#block[
 #set text(size: 9pt)
 
 #table(
@@ -3459,6 +3460,7 @@ Sulla base di questo possiamo categorizzare i CBRS in base alla categoria delle 
     $ "sim"(bold(u), bold(v)) = (bold(u) dot bold(v)) / (norm(bold(u)) norm(bold(v))) $
   ],
 )
+]
 === Matching tramite Dice Similarity
 Per confrontare un item non ancora visto, $p$, con il profilo utente, $u$, usando la sovrapposizione delle keyword, si introduce il concetto di *Dice similarity*.
 $
