@@ -4031,6 +4031,325 @@ for token in doc:
     print(f"Token: {token.lemma_}\nDefinition: {token._.definition}\n")
 ```
 La differenza tra un attributo definito tramite _getter_ e un componente esplicito della pipeline risiede nel momento di esecuzione: il getter è *lazy* e ricalcola il valore ogni volta che vi si accede; il componente di pipeline è *eager*, calcola tutto durante la chiamata `nlp(text)` ed è preferibile quando il dato viene letto frequentemente, con l'ulteriore vantaggio di poter essere parallelizzato.
+== Implementazione di un Content-Base Recommender System
+Un sistema _content-based_ suggerisce film simili, per contenuto, a quelli che l'utente ha già apprezzato. Il notebook segue questa pipeline:
++ caricamento e preparazione dei dati;
++ rappresentazione dei film come vettori (TF-IDF o conteggi);
++ calcolo della similarità (coseno o Pearson);
++ raccomandazione a partire da un film o da un profilo utente.
+Il dataset TMDB è diviso in due file: `movies.csv` (metadati, 4803 film e 20 colonne) e `credits.csv` (cast e troupe). Vanno scaricati dagli URL _raw_:
+```python
+movie_data_all = pd.read_csv("movies.csv", encoding='utf-8')
+```
+Il voto medio viene corretto in base al numero di voti:
+$ "WR" = v / (v + m) dot R + m / (v + m) dot C $
+dove $v$ è il numero di voti del film, $R$ il suo voto medio, $C$ il voto medio globale e $m$ il 90° percentile di `vote_count`. Con pochi voti, $"WR"$ si avvicina a $C$.
+```python
+m = movie_data_all['vote_count'].quantile(0.90)
+C = movie_data_all['vote_average'].mean()
 
+def weighted_rating(movies):
+    v = movies['vote_count']
+    R = movies['vote_average']
+    return (v/(v+m) * R) + (m/(m+v) * C)
 
+movie_data_all['weighted_rating'] = movie_data_all.apply(weighted_rating, axis=1)
+```
+`TfidfVectorizer` di scikit-learn usa di default una variante con IDF smussato e normalizza ogni riga in norma $L_2$.
 
+```python
+from sklearn.feature_extraction.text import TfidfVectorizer
+tfidf = TfidfVectorizer(stop_words='english')
+movie_data_all['overview'] = movie_data_all['overview'].fillna('')
+tfidf_matrix = tfidf.fit_transform(movie_data_all['overview'])  # (4803, 20978)
+```
+Il `CountVectorizer` è il modello _bag-of-words_: conta le occorrenze, senza IDF. I termini più frequenti nelle trame sono _life_, _new_, _young_, _world_, _man_.
+```python
+from sklearn.feature_extraction.text import CountVectorizer
+cntVec = CountVectorizer(stop_words='english')
+cntVec_matrix = cntVec.fit_transform(movie_data_all['overview'])  # (4803, 20978)
+
+words = cntVec.get_feature_names_out()
+counts = cntVec_matrix.sum(axis=0).reshape(-1,1).tolist()
+word_count = dict(sorted(zip(words, counts), key=lambda x: x[1], reverse=True)[:20])
+wordcloud = WordCloud(max_words=100, relative_scaling=0.5,
+                      background_color='white', height=2000, width=3000)
+wordcloud = wordcloud.generate(str(overview_all))
+plt.imshow(wordcloud, interpolation="bilinear")
+```
+Calcoliamo la similarità
+
+```python
+from sklearn.metrics.pairwise import linear_kernel
+
+def computeCosineSimilarity(word_matrix):
+    return linear_kernel(word_matrix, word_matrix)  # prodotto scalare
+
+def computePearsonCorrelation(word_matrix):
+    return np.corrcoef(word_matrix)                 # richiede matrice densa
+```
+Per raccomandare un singolo film si costruisce la mappa titolo $arrow.r$ indice, si ordinano i film per similarità, si scarta il primo (il film stesso), si prendono i 10 successivi e li si riordina per `weighted_rating`.
+
+```python
+movie_indices = pd.Series(movie_data_all.index,
+                          index=movie_data_all['title']).drop_duplicates()
+
+def get_movie_recommendations(movie_title, similarity_scores):
+    movie_idx = movie_indices[movie_title]
+    similarity_scores = list(enumerate(similarity_scores[movie_idx]))
+    similarity_scores = sorted(similarity_scores, key=lambda x: x[1], reverse=True)
+    similarity_scores = similarity_scores[1:11]
+    movie_similar_indices = [i[0] for i in similarity_scores]
+    return movie_data_all[['title', 'weighted_rating']] \
+        .iloc[movie_similar_indices] \
+        .sort_values('weighted_rating', ascending=False)
+```
+
+```python
+cosine_similarity = computeCosineSimilarity(tfidf_matrix)
+get_movie_recommendations('Spectre', cosine_similarity)
+
+corrcoef_similarity = computePearsonCorrelation(tfidf_matrix.toarray())
+get_movie_recommendations('Spectre', corrcoef_similarity)
+```
+Con più film visti, il profilo utente è il *centroide* dei loro vettori:
+
+$ bold(u) = 1 / abs(P) sum_(i in P) bold(x)_i $
+La similarità va calcolata al momento, perché il profilo non è noto a priori (problema di scalabilità). I film già in $P$ vengono esclusi.
+
+```python
+def get_movie_recommendations_given_profile(movie_titles, similarity_scores, k=10):
+    # similarity_scores è in realtà la matrice degli embedding
+    movie_indices_list = [movie_indices[t] for t in movie_titles if t in movie_indices]
+
+    movie_embeddings = similarity_scores[movie_indices_list]
+    user_profile_embedding = np.asarray(np.mean(movie_embeddings, axis=0))
+
+    cosine_similarities = linear_kernel(
+        user_profile_embedding.reshape(1, -1), similarity_scores).flatten()
+    ranked = sorted(enumerate(cosine_similarities), key=lambda x: x[1], reverse=True)
+
+    recommended_movies = []
+    for idx, score in ranked:
+        if idx not in movie_indices_list:
+            recommended_movies.append((idx, score))
+            if len(recommended_movies) == k:
+                break
+
+    movie_similar_indices = [movie[0] for movie in recommended_movies]
+    return movie_data_all[['title', 'weighted_rating']] \
+        .iloc[movie_similar_indices] \
+        .sort_values('weighted_rating', ascending=False)
+
+get_movie_recommendations_given_profile(['The Avengers', 'Star Wars'], tfidf_matrix)
+```
+Oltre alla trama si sfruttano regista, attori, keyword e generi.
+```python
+credit_data_all = pd.read_csv("credits.csv")
+movie_credit_merged = movie_data_all.merge(credit_data_all,
+    left_on=['id', 'title'], right_on=['movie_id', 'title'], how='inner')  # (4803, 24)
+
+from ast import literal_eval
+for feature in ['cast', 'crew', 'genres', 'keywords']:
+    movie_credit_merged[feature] = movie_credit_merged[feature].apply(literal_eval)
+```
+
+Per estrarre le feature si utilizza il metodo `isinstance`:
+```python
+def get_director(crew):
+    for data in crew:
+        if data.get('job') == 'Director':
+            return data.get('name')
+    return ''
+
+def get_actors(cast):      # primi 5 attori
+    return [x['name'] for x in cast][:5] if isinstance(cast, list) else []
+
+def get_genres(genres):    # tutti i generi
+    return [x['name'] for x in genres] if isinstance(genres, list) else []
+
+def get_keywords(keywords):  # prime 10 keyword
+    return [x['name'] for x in keywords][:10] if isinstance(keywords, list) else []
+
+movie_credit_merged['director'] = movie_credit_merged['crew'].apply(get_director)
+movie_credit_merged['actors'] = movie_credit_merged['cast'].apply(get_actors)
+movie_credit_merged['genre_names'] = movie_credit_merged['genres'].apply(get_genres)
+movie_credit_merged['keyword_names'] = movie_credit_merged['keywords'].apply(get_keywords)
+```
+Si passa al minuscolo e si tolgono gli spazi, così ogni nome diventa un unico token (es. `jamescameron`). Tutto viene poi concatenato in una sola stringa.
+
+```python
+def cleanUpData(data):
+    if isinstance(data, list):
+        return [str.lower(val.replace(" ", "")) for val in data]
+    if isinstance(data, str):
+        return str.lower(data.replace(" ", ""))
+    return ''
+
+for feature in ['director', 'actors', 'keyword_names', 'genre_names']:
+    movie_credit_merged[feature] = movie_credit_merged[feature].apply(cleanUpData)
+
+def createSoup(data):
+    return data['director'] + ' ' + ' '.join(data['actors']) \
+        + ' ' + ' '.join(data['keyword_names']) + ' ' + ' '.join(data['genre_names'])
+
+movie_credit_merged['soup'] = movie_credit_merged.apply(createSoup, axis=1)
+```
+
+Dopodichè si effettuano raccomandazioni sulla _soup_:
+```python
+cntVec_matrix = cntVec.fit_transform(movie_credit_merged['soup'])  # (4803, 19502)
+
+cosine_similarity = computeCosineSimilarity(cntVec_matrix)
+get_movie_recommendations('Spectre', cosine_similarity)
+
+corrcoef_similarity = computePearsonCorrelation(cntVec_matrix.toarray())
+get_movie_recommendations('Spectre', corrcoef_similarity)
+
+get_movie_recommendations_given_profile(['The Avengers', 'Star Wars'], cntVec_matrix)
+```
+
+Per il profilo dell'esempio compaiono soprattutto film Marvel e Star Wars.
+== Classificatori come Content-Based RecSys
+La raccomandazione diventa un problema di *classificazione binaria per utente*: dagli embedding dei film già valutati si impara a distinguere _like_ da _dislike_, poi si ordinano i film del catalogo per probabilità di like. Si confrontano KNN e Naive Bayes.
+
+Due file: `ratings.csv` (voti da 1 a 5) e `metadata.csv` (titolo, generi e trama dei film).
+
+```python
+import warnings
+warnings.filterwarnings("ignore")
+import pandas as pd
+
+ratings = pd.read_csv('ratings.csv')
+metadata = pd.read_csv('metadata.csv')
+```
+
+Si individua l'utente più attivo e si sceglie, tra quelli con 100--300 voti, l'utente usato nel resto del notebook.
+
+```python
+interaction_counts = ratings['user_id'].value_counts()
+most_active_user = interaction_counts.idxmax()
+max_interactions = interaction_counts.max()
+
+bet_int_users = interaction_counts[(interaction_counts > 100) &
+                                   (interaction_counts < 300)].reset_index()
+user_id = list(bet_int_users['user_id'])[0]
+```
+
+Per la classificazione i voti 4--5 diventano 1 (like), i voti 1--3 diventano 0 (dislike).
+
+```python
+ratings['bin_rat'] = (ratings['rating'] >= 4).astype(int)
+```
+
+Unendo voti e metadati si ottengono le preferenze dell'utente:
+
+```python
+df = pd.merge(metadata, ratings, on='movie_id').sort_values(by=['user_id'])
+
+user_like = df[(df['user_id'] == user_id) & (df['bin_rat'] == 1)]['name']
+user_dislike = df[(df['user_id'] == user_id) & (df['bin_rat'] == 0)]['name']
+```
+
+Ogni film è rappresentato dal vettore TF-IDF della sua trama, usando le stopword inglesi di NLTK. La matrice ha una riga per film e una colonna per termine.
+
+```python
+from sklearn.feature_extraction.text import TfidfVectorizer
+import nltk
+from nltk.corpus import stopwords
+
+metadata['overview'] = metadata['overview'].fillna('')
+
+nltk.download('stopwords')
+stop_words = list(stopwords.words('english'))
+
+vectorizer = TfidfVectorizer(stop_words=stop_words)
+tfidf_matrix = vectorizer.fit_transform(metadata['overview'])
+
+tfidf_features = pd.DataFrame(tfidf_matrix.toarray(),
+    columns=vectorizer.get_feature_names_out(), index=metadata['movie_id'])
+```
+
+Si calcola la similarità coseno tra tutti i film e si prendono i 10 più vicini a un film scelto, escludendo il film stesso.
+
+$ cos(bold(a), bold(b)) = (bold(a) dot bold(b)) / (norm(bold(a)) norm(bold(b))) $
+
+```python
+from sklearn.metrics.pairwise import cosine_similarity
+similarity_matrix = cosine_similarity(tfidf_matrix)
+
+item_id = chosen_movie_id  # id del film di riferimento
+item_index = tfidf_features.index.get_loc(item_id)
+similarity_scores = list(enumerate(similarity_matrix[item_index]))
+similarity_scores = sorted(similarity_scores, key=lambda x: x[1], reverse=True)
+
+top_k_similar = similarity_scores[1:11]
+top_k_similar_ids = [(tfidf_features.index[i], s) for i, s in top_k_similar]
+```
+
+$X$ contiene gli embedding dei film votati (prima i like, poi i dislike), $y$ le etichette: $X in RR^(n times d)$, $y in {0, 1}^n$, con $n$ film votati e $d$ termini.
+
+```python
+import numpy as np
+
+movie_embs = tfidf_matrix.toarray()
+
+likes = df[(df['user_id'] == user_id) & (df['bin_rat'] == 1)]['movie_id']
+like_indices = [tfidf_features.index.get_loc(i) for i in likes]
+like_embeddings = movie_embs[like_indices]
+
+dislikes = df[(df['user_id'] == user_id) & (df['bin_rat'] == 0)]['movie_id']
+dislike_indices = [tfidf_features.index.get_loc(i) for i in dislikes]
+dislike_embeddings = movie_embs[dislike_indices]
+
+X = np.array([np.array(e) for e in like_embeddings] +
+             [np.array(e) for e in dislike_embeddings])
+y = np.array([1] * len(likes) + [0] * len(dislikes))
+```
+
+Con il classificatore K-Nearest Neighbors (KNN) un film viene classificato in base ai $k = 20$ film votati più vicini. La probabilità di like è la frazione di vicini positivi:
+
+$ P("like" | bold(x)) = 1 / k sum_(i in N_k (bold(x))) y_i $
+
+```python
+from sklearn.neighbors import KNeighborsClassifier
+cb_knn = KNeighborsClassifier(n_neighbors=20)
+cb_knn.fit(X, y)
+```
+
+Si predice la probabilità per i film non ancora visti e si prendono i primi 10.
+
+```python
+all_movie_ids = set(tfidf_features.index)
+observed_movie_ids = set(likes + dislikes)
+unobserved_movie_ids = all_movie_ids - observed_movie_ids
+
+unobserved_indices = [tfidf_features.index.get_loc(i) for i in unobserved_movie_ids]
+unobserved_embeddings = movie_embs[unobserved_indices]
+
+scores = cb_knn.predict_proba(unobserved_embeddings)
+like_scores = scores[:, 1]
+
+movie_scores = list(zip(unobserved_movie_ids, like_scores))
+sorted_movie_scores = sorted(movie_scores, key=lambda x: x[1], reverse=True)
+
+for i, (movie_id, score) in enumerate(sorted_movie_scores[0:10]):
+    name = metadata[metadata['movie_id'] == movie_id]['name'].values[0]
+    print(f"{i+1}): {name}, Score: {score:.4f}")
+```
+
+Il secondo classificatore, Naive Bayes multinomiale, applica il teorema di Bayes assumendo le feature indipendenti data la classe:
+
+$ P(c | bold(x)) prop P(c) product_j P(t_j | c)^(x_j) $
+
+È pensato per conteggi, ma in pratica funziona anche con pesi TF-IDF.
+
+```python
+from sklearn.naive_bayes import MultinomialNB
+cb_nb = MultinomialNB()
+cb_nb.fit(X, y)
+
+scores = cb_nb.predict_proba(unobserved_embeddings)
+```
+
+La procedura di raccomandazione è la stessa del KNN, ma la classifica ottenuta è diversa.
