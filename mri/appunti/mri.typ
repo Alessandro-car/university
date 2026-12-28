@@ -4353,7 +4353,7 @@ scores = cb_nb.predict_proba(unobserved_embeddings)
 ```
 
 La procedura di raccomandazione è la stessa del KNN, ma la classifica ottenuta è diversa.
-= Collaborative e Contet-Based Filtering con Cornac
+== Collaborative e Contet-Based Filtering con Cornac
 Il laboratorio costruisce e confronta raccomandatori _collaborative filtering_ (CF) e _content-based_ (CB) all'interno di un unico framework, *Cornac*. Tutti i modelli ricevono lo stesso split e sono valutati con le stesse metriche, così le differenze dipendono dai modelli e non dal resto della pipeline. Si usano i voti di MovieLens, i metadati di film e utenti e un testo descrittivo per ogni film.
 
 ```python
