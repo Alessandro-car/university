@@ -4353,3 +4353,306 @@ scores = cb_nb.predict_proba(unobserved_embeddings)
 ```
 
 La procedura di raccomandazione è la stessa del KNN, ma la classifica ottenuta è diversa.
+= Collaborative e Contet-Based Filtering con Cornac
+Il laboratorio costruisce e confronta raccomandatori _collaborative filtering_ (CF) e _content-based_ (CB) all'interno di un unico framework, *Cornac*. Tutti i modelli ricevono lo stesso split e sono valutati con le stesse metriche, così le differenze dipendono dai modelli e non dal resto della pipeline. Si usano i voti di MovieLens, i metadati di film e utenti e un testo descrittivo per ogni film.
+
+```python
+import numpy as np
+import pandas as pd
+import scipy.sparse as sp
+from sklearn.preprocessing import normalize
+import cornac
+from cornac.datasets import movielens
+from cornac.data import TextModality
+from cornac.data.text import BaseTokenizer
+from cornac.eval_methods import RatioSplit, BaseMethod
+from cornac.metrics import Precision, Recall, NDCG, AUC, RMSE, MAE
+from cornac.models import Recommender, GlobalAvg, BaselineOnly, MostPop, SVD, EASE
+from cornac.exception import ScoreException
+
+SEED = 42
+ratings_uirt = movielens.load_feedback(fmt="UIRT", variant="1M")  # (user, item, voto, timestamp)
+```
+
+L'analisi esplorativa mette in luce le difficoltà tipiche dei dati di raccomandazione: la matrice utenti--film è molto *sparsa*, la popolarità ha una *coda lunga* e utenti diversi usano la scala dei voti in modo diverso (_user bias_). La densità e la media smorzata, che avvicina alla media globale $mu$ i film con pochi voti, sono:
+
+$ "densità" = (\#"voti") / (\#"utenti" times \#"film"), quad tilde(r)_i = (sum_u r_(u i) + m mu) / (n_i + m) $
+
+```python
+density = n_ratings / (n_users * n_items)
+item_stats["damped_mean"] = (item_stats.mean_rating * item_stats.n_ratings + m * mu) \
+                            / (item_stats.n_ratings + m)
+```
+
+Il testo di ogni film unisce generi, trama e recensioni. Si tengono solo i film che hanno trama o recensioni, così CF e CB lavorano sullo stesso catalogo.
+
+```python
+def build_text(row):
+    reviews = row["reviews"]
+    if MAX_REVIEW_WORDS is not None:
+        reviews = " ".join(reviews.split()[:MAX_REVIEW_WORDS])
+    parts = []
+    if row["genres"]:      parts.append(f"Genres: {row['genres']}.")
+    if row["description"]: parts.append(f"Plot: {row['description']}")
+    if reviews:            parts.append(f"Reviews: {reviews}")
+    return "\n".join(parts)
+
+has_plot = set(plot_ids)
+data = [(u, i, r) for (u, i, r, t) in ratings_uirt if i in has_plot]
+```
+
+Il protocollo di valutazione tiene l'80% dei voti per il training e il 20% per il test. Un film è _rilevante_ se ha voto almeno 4. Il testo viene agganciato allo split come *modalità*: i modelli CF la ignorano, quelli CB la leggono.
+
+```python
+def make_text_modality():
+    return TextModality(corpus=plots, ids=plot_ids,
+        tokenizer=BaseTokenizer(sep=" ", stop_words="english"),
+        max_vocab=8000, max_doc_freq=0.5)
+
+split = RatioSplit(data=data, test_size=0.2, rating_threshold=4.0,
+    exclude_unknowns=True, item_text=make_text_modality(), seed=SEED, verbose=True)
+train = split.train_set
+
+rating_metrics = [MAE(), RMSE()]
+ranking_metrics = [Precision(k=10), Recall(k=10), NDCG(k=10), AUC()]
+```
+
+MAE e RMSE misurano l'errore sul voto predetto e hanno senso solo per modelli che producono voti. Le metriche di ranking valutano invece la lista top-$K$: Precision (quota di rilevanti nella lista), Recall (quota di rilevanti trovati), NDCG (premia i successi in alto) e AUC (probabilità che un film rilevante preceda uno non rilevante).
+
+I modelli *neighbourhood* usano solo le interazioni. *ItemKNN* confronta le colonne della matrice $R$ (film), *UserKNN* le righe (utenti), entrambi con la similarità coseno. Si tengono i $k$ vicini più simili e lo score è una somma pesata:
+
+$ "score"_"item" (u, i) = sum_(j in I_u inter N_k (i)) "sim"(i, j) r_(u j), quad
+  "score"_"user" (u, i) = sum_(v in N_k (u)) "sim"(u, v) r_(v i) $
+
+Essendo una somma e non una media, lo score non è un voto predetto e premia i film con molte evidenze. Poiché i voti sono positivi, la similarità cattura soprattutto la _co-occorrenza_: anche un voto basso spinge in alto i film simili. Con $k$ piccolo le raccomandazioni sono più personali ma rumorose; con $k$ grande tendono ai film popolari.
+
+```python
+def keep_top_k(S, k):
+    S = np.asarray(S, dtype=np.float32)
+    np.fill_diagonal(S, 0)
+    cols = np.argpartition(-S, k, axis=1)[:, :k]
+    rows = np.repeat(np.arange(S.shape[0]), k)
+    return sp.csr_matrix((S[rows, cols.ravel()], (rows, cols.ravel())), shape=S.shape)
+```
+
+Per creare un modello in Cornac basta estendere `Recommender` e implementare `fit` e `score`:
+
+```python
+class ItemKNN(Recommender):
+    def __init__(self, k=100, name="ItemKNN"):
+        super().__init__(name=name)
+        self.k = k
+
+    def fit(self, train_set, val_set=None):
+        super().fit(train_set, val_set)
+        self.R = train_set.matrix.tocsr().astype(np.float32)
+        items = normalize(self.R.T.tocsr())
+        self.sim = keep_top_k((items @ items.T).toarray(), self.k)
+        return self
+
+    def score(self, user_idx, item_idx=None):
+        if self.is_unknown_user(user_idx):
+            raise ScoreException(f"Unknown user {user_idx}")
+        s = (self.R[user_idx] @ self.sim.T).toarray().ravel()
+        return s if item_idx is None else s[item_idx]
+```
+
+`UserKNN` è identico, salvo che normalizza le righe (`users = normalize(self.R)`), calcola `users @ users.T` e ottiene lo score con `self.sim[user_idx] @ self.R`. La somma permette di spiegare ogni raccomandazione scomponendola nei suoi termini:
+
+```python
+r_u = model.R[u_].toarray().ravel()
+terms = r_u * model.sim[i_].toarray().ravel()  # un contributo per ogni film votato
+idx = np.nonzero(terms)[0]
+idx = idx[np.argsort(-terms[idx])]             # "perché hai visto..."
+```
+
+L'`ItemKNN` integrato in Cornac è invece pensato per predire voti: calcola il coseno solo sui voti in comune e fa una media pesata. Film con pochissimi voti possono così ottenere similarità 1 e finire in cima, il che è dannoso per il ranking.
+
+*EASE* mantiene la struttura di ItemKNN, ma _impara_ la matrice dei pesi item--item $B$ dalla matrice binaria $X$, con soluzione in forma chiusa:
+
+$ min_B norm(X - X B)_F^2 + lambda norm(B)_F^2 quad "con" "diag"(B) = 0 $
+
+$ hat(B) = I - P "diagMat"(bold(1) ⊘ "diag"(P)), quad P = (X^top X + lambda I)^(-1) $
+
+La *matrix factorisation* (SVD) comprime ogni utente e ogni film in un vettore di $k$ fattori latenti. A differenza del KNN, può avvicinare due film anche se non hanno valutatori in comune.
+
+$ hat(r)_(u i) = mu + b_u + b_i + bold(p)_u^top bold(q)_i $
+
+I parametri si apprendono con la discesa stocastica del gradiente sui soli voti osservati, con regSeguono alcune osservazioni critiche, che non sono nel notebook.
+
+- *Cold start ottimistico.* Il testo dei film include le recensioni, se presenti. Un film appena uscito di solito non ne ha, quindi la simulazione può sovrastimare i modelli CB. Per un test più realistico si possono usare solo generi e trama.
+- *Download senza verifica.* Se il controllo del certificato fallisce, il notebook scarica il dataset disattivando la verifica TLS. Meglio correggere i certificati dell'ambiente.
+- *Embedding scaricati.* Il `wget -O` sovrascrive il file degli embedding e, se il checksum non coincide, viene solo stampato un avviso: il file viene caricato comunque.olarizzazione $lambda$. Dato l'errore $e_(u i) = r_(u i) - hat(r)_(u i)$:
+
+$ b_u &<- b_u + eta (e_(u i) - lambda b_u) \
+  b_i &<- b_i + eta (e_(u i) - lambda b_i) \
+  bold(p)_u &<- bold(p)_u + eta (e_(u i) bold(q)_i - lambda bold(p)_u) \
+  bold(q)_i &<- bold(q)_i + eta (e_(u i) bold(p)_u - lambda bold(q)_i) $
+
+```python
+def make_svd(k=50, lambda_reg=0.05, name="SVD"):
+    return SVD(k=k, max_iter=30, learning_rate=0.01,
+               lambda_reg=lambda_reg, seed=SEED, name=name)
+
+svd = make_svd()
+cornac.Experiment(eval_method=split,
+    models=[GlobalAvg(), BaselineOnly(max_iter=30, seed=SEED), svd],
+    metrics=rating_metrics).run()
+```
+
+Il confronto con `GlobalAvg` e `BaselineOnly` separa il contributo dei bias da quello degli embedding. Aumentando $k$ o riducendo $lambda$ l'errore di training cala, ma cresce il rischio di overfitting. Come ranker, SVD può proporre film di nicchia con pochi voti molto alti, perché ottimizza il voto e non la probabilità che il film venga visto.
+
+```python
+def svd_rmse(model, dataset):
+    u_idx, i_idx, r = dataset.uir_tuple
+    pred = (model.global_mean + model.u_biases[u_idx] + model.i_biases[i_idx]
+            + np.sum(model.u_factors[u_idx] * model.i_factors[i_idx], axis=1))
+    return np.sqrt(np.mean((r - np.clip(pred, 1, 5)) ** 2))
+```
+
+Gli embedding $bold(q)_i$ catturano strutture interpretabili: si confrontano con il coseno e si visualizzano in 2D con la PCA. Sono affidabili solo per film con abbastanza voti.
+
+```python
+Qn = normalize(svd.i_factors)
+reliable = n_train >= MIN_TRAIN_RATINGS
+sims = Qn @ Qn[train.iid_map[REF_MOVIE]]       # REF_MOVIE: id di un film scelto
+
+pca = PCA(n_components=2, random_state=SEED).fit(Qn[np.where(reliable)[0]])
+XY = pca.transform(Qn)
+```
+
+I modelli *content-based* non guardano gli altri utenti. Il profilo utente è la somma dei vettori dei film votati, pesati con il voto centrato sulla media dell'utente, e lo score è il coseno con il film:
+
+$ bold(x)_u = sum_(i in I_u) (r_(u i) - macron(r)_u) bold(v)_i / norm(bold(v)_i), quad "score"(u, i) = cos(bold(x)_u, bold(v)_i) $
+
+La classe base gestisce i profili; le sottoclassi definiscono solo come rappresentare i film.
+
+```python
+class ContentProfile(Recommender):
+    def __init__(self, name="ContentProfile", weighting="centered",
+                 trainable=True, verbose=False):
+        super().__init__(name=name, trainable=trainable, verbose=verbose)
+        self.weighting = weighting
+
+    def item_vectors(self, train_set, n_items):
+        raise NotImplementedError
+
+    def fit(self, train_set, val_set=None):
+        super().fit(train_set, val_set)
+        # total_items: include anche i film senza voti (cold start)
+        self.item_vecs = normalize(self.item_vectors(train_set, self.total_items))
+
+        R = train_set.matrix.tocsr().astype(np.float64)
+        W = R.copy()
+        counts = np.diff(W.indptr)
+        if self.weighting == "centered":
+            means = np.asarray(R.sum(axis=1)).ravel() / np.maximum(counts, 1)
+            W.data -= np.repeat(means, counts)
+            flat = np.repeat(np.asarray(abs(W).sum(axis=1)).ravel() == 0, counts)
+            W.data[flat] = 1.0              # utenti con voti tutti uguali
+        elif self.weighting == "liked":
+            W.data = (W.data >= 4).astype(np.float64)
+        else:
+            raise ValueError(self.weighting)
+        W.eliminate_zeros()
+
+        self.user_profiles = normalize(W @ self.item_vecs[: R.shape[1]])
+        return self
+
+    def score(self, user_idx, item_idx=None):
+        if self.is_unknown_user(user_idx):
+            raise ScoreException(f"Can't make score prediction for user {user_idx}")
+        s = self.item_vecs @ self.user_profiles[user_idx].T
+        s = s.toarray().ravel() if sp.issparse(s) else np.asarray(s).ravel()
+        return s if item_idx is None else s[item_idx]
+```
+
+La prima rappresentazione è TF-IDF, semplice e interpretabile ma cieca ai sinonimi e all'ordine delle parole:
+
+$ "tf-idf"(t, d) = "tf"(t, d) dot log N / "df"(t) $
+
+```python
+class ContentTFIDF(ContentProfile):
+    def item_vectors(self, train_set, n_items):
+        return train_set.item_text.batch_tfidf(np.arange(n_items), keep_sparse=True)
+```
+
+La seconda usa il Transformer *MiniLM* (`all-MiniLM-L6-v2`), che produce vettori densi di 384 dimensioni capaci di cogliere il significato. Il modello non viene riaddestrato. Per non troncare i testi lunghi, li si divide in finestre sovrapposte, si codifica ogni finestra e si fa la media pesata per lunghezza.
+
+```python
+encoder = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2", device=device)
+
+enc = tok(plots, max_length=encoder.max_seq_length, truncation=True, stride=STRIDE,
+          return_overflowing_tokens=True, padding=False)
+ids, owner = enc["input_ids"], np.asarray(enc["overflow_to_sample_mapping"])
+# ... codifica a batch dei chunk in chunk_emb, lens = lunghezza di ogni chunk
+A = sp.csr_matrix((lens, (owner, np.arange(len(ids)))), shape=(len(plots), len(ids)))
+plot_emb = np.asarray(A @ chunk_emb, dtype=np.float32)
+plot_emb /= np.linalg.norm(plot_emb, axis=1, keepdims=True)
+
+def semantic_search(query, n=8):
+    q = encoder.encode([query], normalize_embeddings=True)[0]
+    sims = plot_emb @ q
+    top = np.argsort(-sims)[:n]
+    return pd.DataFrame({"title": [title.get(plot_ids[t], plot_ids[t]) for t in top],
+                         "cosine": sims[top]})
+
+class ContentMiniLM(ContentProfile):
+    def __init__(self, item_embeddings, name="Content-MiniLM", **kwargs):
+        super().__init__(name=name, **kwargs)
+        self.item_embeddings = item_embeddings
+
+    def item_vectors(self, train_set, n_items):
+        dim = len(next(iter(self.item_embeddings.values())))
+        V = np.zeros((n_items, dim), dtype=np.float32)
+        for raw_id, idx in self.iid_map.items():
+            if idx < n_items and raw_id in self.item_embeddings:
+                V[idx] = self.item_embeddings[raw_id]
+        return V
+```
+
+Tutti i modelli vengono poi confrontati in un unico esperimento, usando solo metriche di ranking.
+
+```python
+cf_models = [MostPop(), UserKNN(k=100), ItemKNN(k=100), make_svd(),
+             EASE(lamb=500, name="EASE")]
+models = cf_models + [ContentTFIDF(name="Content-TFIDF"),
+                      ContentMiniLM(dict(zip(plot_ids, plot_emb)))]
+
+exp = cornac.Experiment(eval_method=split, models=models,
+                        metrics=ranking_metrics, user_based=True)
+exp.run()
+```
+
+Oltre all'accuratezza si misurano la *copertura* del catalogo, la popolarità media dei film consigliati, la quota di coda lunga e la *personalizzazione* (quanto differiscono le liste di utenti diversi). Due modelli con NDCG simile possono comportarsi in modo molto diverso.
+
+```python
+def beyond_accuracy(model, users_, k=10):
+    lists = [[train.iid_map[i] for i in
+              model.recommend(u_, k=k, remove_seen=True, train_set=train)] for u_ in users_]
+    flat = np.concatenate(lists)
+    pairs = rng.choice(len(lists), size=(1000, 2))
+    overlap = np.mean([len(set(lists[a]) & set(lists[b])) / k for a, b in pairs if a != b])
+    return {"coverage": len(set(flat)) / train.num_items,
+            "avg popularity": n_train[flat].mean(),
+            "long-tail share": np.mean([x not in head_items for x in flat]),
+            "personalisation": 1 - overlap}
+```
+
+Infine si simula il *cold start*, togliendo dal training tutti i voti del 20% dei film. I modelli CF non sanno nulla di questi film e non riescono a ordinarli, mentre i CB ci riescono grazie al testo. In pratica i sistemi reali combinano i due approcci.
+
+```python
+all_items = np.array(sorted({i for _, i, _ in data}))
+cold_items = set(rng.choice(all_items, size=int(0.2 * len(all_items)), replace=False))
+cold_train = [r for r in data if r[1] not in cold_items]
+cold_test = [r for r in data if r[1] in cold_items]
+
+cold_split = BaseMethod.from_splits(train_data=cold_train, test_data=cold_test,
+    rating_threshold=4.0, exclude_unknowns=False,
+    item_text=make_text_modality(), seed=SEED, verbose=True)
+
+cornac.Experiment(eval_method=cold_split,
+    models=[Random(), MostPop(), make_svd(), ContentTFIDF(name="Content-TFIDF"),
+            ContentMiniLM(minilm_emb, name="Content-MiniLM")],
+    metrics=[Recall(k=50), NDCG(k=50), AUC()], user_based=True).run()
+```
