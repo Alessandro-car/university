@@ -3854,3 +3854,183 @@ for (String field : fields) {
     }
 }
 ```
+== Spacy
+*spaCy* è una libreria Python veloce, scalabile e ad alto livello per il Natural Language Processing (NLP). Il notebook di riferimento utilizza la versione `3.8.18`, installabile tramite `pip`, e si appoggia a modelli linguistici addestrati che racchiudono tutto ciò che serve per elaborare testi in una specifica lingua. spaCy mette a disposizione pipeline di dimensioni, velocità e accuratezza differenti: per l'inglese, la differenza tra il modello piccolo (`en_core_web_sm`, 12.8 MB) e quello grande (`en_core_web_lg`, 400.7 MB) è di circa 31 volte in termini di peso. \
+Una volta scaricato il modello, lo si scarica con `spacy.load`, ottenendo una pipeline convenzionalmente chiamata `nlp`. Ispezionando `nlp.pipe_names` si osservano i componenti attivi nell'ordine di esecuzione: `['token2vec', 'tagger', 'parser', 'attribute_ruler', 'lemmatizer', 'ner']`. `tok2vec` trasforma ogni token in un vettore numerico; `tagger` predice il `tag_` fine-grained sfruttando il contesto; `parser` calcola l'analisi sintattica a dipendenze e ricava i confini di frase; `attribute_ruler` applica regole deterministiche per assegnare attributi ai token, ricavando in particolare `pos_` dal `tag_`; `lemmatizer` assegna la forma base infine `ner` riconosce le entità nominate salvandole in `doc.ents`. La tokenizzazione è invece un componente speciale sempre incluso in ogni pipeline, motiva per cui non compare esplicitamente in `pipe_names`. \
+La tokenizzazione è il primo passo di quasi tutte le applicazioni NLP. Passando una stringa alla pipeline `nlp`, si ottiene un oggetto `Doc`, cioè una sequenza di oggetti `Token`. Nonostante l'elaborazione, `Doc` conserva tutte le informazioni del testo sorgente.
+```python
+text = "Hello World!"
+doc = nlp(text)
+
+for i, token in enumerate(doc):
+    print(f"Token {i}: {token.text}")
+
+print("".join([token.text_with_ws for token in doc]))
+
+for token in doc:
+    print(f"Token: {token.text}, Start index: {token.idx}")
+```
+Ogni `Token` espone attributi linguistici e ortografici fondamentali: `.lemma_` fornisce la forma canonica del dizionario; `.is_punct` e `.is_space` segnalano rispettivamente punteggiatura e spazi; `.shape_` riassume la forma ortografica; `pos_` riporta l'Universal POS tag e `tag_` il Penn Treebank POS tag, più granulare e capace di distinguere singolare/plurale o i diversi tempi verbali.
+```python
+text = "On January 12th, I am going to eat apples"
+doc = nlp(text)
+
+print("text\ti\tidx\tlemma_\tis_punct\tis_space\tshape_\tpos_\ttag_")
+print("-" * 80)
+for token in doc:
+    print("{0}\t{1}\t{2}\t{3}\t\t{4}\t\t{5}\t{6}\t{7}\t{8}".format(
+        token.text, token.i, token.idx, token.lemma_,
+        token.is_punct, token.is_space, token.shape_,
+        token.pos_, token.tag_
+    ))
+```
+La _sentence segmentation_ individua i confini tra le frasi in un testo continuo. L'oggetto `Doc` permette di iterare direttamente sulle singole frasi attraverso l'attributo `.sents`; ciascuna frase è a sua volta composta da oggetti `Token` dotati degli stessi attributi appena visti.
+```python
+text = "This is a sentence. This is another sentence."
+doc = nlp(text)
+
+for i, sent in enumerate(doc.sents):
+    print(f"Sentence {i}: {sent}")
+
+first_sent = next(doc.sents)
+for tok in first_sent:
+    print(f"{type(tok)}\t{tok.text}")
+```
+La riduzione di caratteri speciali e stopword riduce il rumore nei dati e rientra nella fase di _feature engineering_ del machine learning classico. Ad esempio, in un task si _sentiment analysis_, se per un artefatto del dataset tutte le frasi positivi contenessero una virgola, un modello potrebbe fare overfitting su quel segnale spurio. Per filtrare i caratteri speciali si sfruttano le proprietà booleane di `Token`: `.is_punct` per la punteggiatura, `.is_alpha` per parole composte esclusivamente da lettere, `.is_digit` per i numeri `.is_space` per gli spazi. Ricomponendo con `.text_with_ws` è possibile ottenere una stringa ripulita mantenendo la spaziatura originale.
+```python
+text = "Sample text with numbers (123), symbols @$%^&* and punctuation :;,."
+doc = nlp(text)
+
+clean_text = [token.text for token in doc if token.is_alpha]
+print("Tokens without numbers, symbols, and punctuations:", clean_text)
+"".join([token.text_with_ws for token in doc if token.is_alpha])
+```
+Per le stopword non esiste una lista universale valida per ogni applicazione e può essere personalizzato tramite `nlp.vocab`.
+```python
+text = "The movie I saw last night was not that good"
+doc = nlp(text)
+print("Tokens without stopwords:", [token.text for token in doc if not token.is_stop])
+
+# Personalizzazione del vocabolario
+nlp.vocab["saw"].is_stop = True
+nlp.vocab["not"].is_stop = False
+
+doc = nlp(text)
+print("Tokens without stopwords:", [token.text for token in doc if not token.is_stop])
+"".join([token.text_with_ws for token in doc if not token.is_stop])
+```
+Lemmatizzazione e stemming riducono le parole alle rispettive forme base per uniformarne le varianti. In spacy la lemmatizzazione è nativa e accessibile tramite `.lemma_`; lo stemming non è invece incluso nativamente e viene eseguito ricorrendo al `PorterStemmer` dela libreria *NLTK*.
+```python
+text = "The studies showed that the mice were running."
+doc = nlp(text)
+
+lemmas = [token.lemma_ for token in doc]
+print("Lemmas:", lemmas)
+
+# Stemming tramite NLTK (dopo !pip install nltk)
+from nltk.stem import PorterStemmer
+
+stemmer = PorterStemmer()
+stems = [stemmer.stem(token.text) for token in doc]
+print("Stems:", stems)
+```
+Il POS tagging assegna a ogni token il ruolo grammaticale all'interno della frase, accessibile sia nella forma universale sia in quella dettagliata Penn Treebank. \
+La _Named Entity Recognition_ (NER) identifica e classifica entità nominate come persone, luoghi, organizzazioni o valori numerici. spaCy supporta 18 categorie principali: `PERSON`, `NORP` (nazionalità, gruppi religiosi o politici), `FAC` (edifici, aereoporti, ponti), `ORG`, `GPE` (stati e città), `LOC` (luoghi non-GPE), `PRODUCT`, `EVENT`, `WORK_OF_ART`, `LAW`, `LANGUAGE`, `DATE`, `TIME`, `PERCENT`, `MONEY`, `QUANTITY`, `ORDINAL` e `CARDINAL`. Le entità rilevate si trovano in `doc.ents`. A livello di singolo token, la posizione all'interno di un'entità segue la notazione *IOB* (_Inside, Outside, Beginning_), leggibile tramite `token.ent_iob_` e `token.ent_type_`.
+```python
+text = "On January 12th, I will be in Rome."
+doc = nlp(text)
+for ent in doc.ents:
+    print(f"Entity text: {ent.text} \t Label: {ent.label_} \t Start index: {ent.start_char}  \t End index: {ent.end_char}")
+
+# Annotazione IOB a livello di token
+text = "Next week I'll be in Madrid."
+doc = nlp(text)
+iob_tagged = [
+    (
+        token.text,
+        token.tag_,
+        "{0}-{1}".format(token.ent_iob_, token.ent_type_) if token.ent_iob_ != 'O' else token.ent_iob_
+    ) for token in doc
+]
+print(iob_tagged)
+
+# Visualizzazione con displaCy
+from spacy import displacy
+text = "I just bought 2 shares at 9 a.m. because the stock went up 30% in just 2 days, according to the WSJ"
+doc = nlp(text)
+displacy.render(doc, style='ent', jupyter=True)
+```
+Un _noun chunk_ è un sintagma nominale che raccoglie un sostantivo insieme ai suoi modificatori. In spaCy si accede ai noun chunks tramtie `doc.noun_chunks`, potendo ispezionare il testo completo e la testa grammaticale del sintagma (`.root.text`). \
+Il _dependency parsing_ ricostruisce la struttura sintattica della frase come albero di dipendenze, collegando ogni token alla sua parola reggente tramite una relazione grammaticale. Nella frase _The quick brown fox jumps over the lazy dog_, il verbo _jumps_ è la radice (`ROOT`); _fox_ ne è il soggetto nominale (`nsubj`), modificato dal determinante _The_ e dagli aggettivi _quick_ e _brown_ (`amod`); la preposizione _over_ (`prep`) dipende da _jumps_ e rende l'oggetto preoposizionale _dog_ (`pobj`), a sua volta specificato da _the_ (`det`) e _lazy_ (`amod`).
+```python
+text = "The quick brown fox jumps over the lazy dog."
+doc = nlp(text)
+
+for token in doc:
+    print("{0}/{1} <--{2}-- {3}/{4}".format(
+        token.text, token.tag_, token.dep_, token.head.text, token.head.tag_))
+
+displacy.render(doc, style='dep', jupyter=True)
+```
+La _sentiment analysis_ classifica la polarità emotiva di un testo misurandone l'intensità. spaCy non include nativamente un modulo per questo compito e, per questo, si affianca la libreria *vaderSentiment*. Il metodo `popularity_scores` di `SentimentIntensityAnalyzer` restituisce un dizionario `neg, neu` e `pos` nell'intervallo [0, 1] e `compound` nell'intervallo [-1, 1] come punteggio riassuntivo. Combinando VADER con `doc.sents` è possibile valutare il sentiment di ogni singola frase. \
+È possibile integrare questo comportamento sugli oggetti `Span` (frasi in spaCy), tramite `Span.set_extension`.
+```python
+from spacy.tokens import Span
+
+def compute_sentiment_scores(sent):
+    return sentiment_analyzer.polarity_scores(sent.text)
+
+Span.set_extension('sentiment_score', getter=compute_sentiment_scores, force=True)
+
+doc = nlp(text)
+for sent in doc.sents:
+    print(f"Sentiment for '{sent.text}': {sent._.sentiment_score}")
+```
+Inoltre, è possibile creare un vero e proprio componente aggiuntivo da inserire nella pipeline nativa di spaCy. Il codice per farlo è il seguente:
+```python
+import nltk
+from nltk.corpus import wordnet as wn
+from spacy.tokens import Token
+from spacy.language import Language
+
+nltk.download('wordnet')
+
+def penn_to_wordnet(tag):
+    if tag.startswith('N'):
+        return 'n'  # Noun
+    elif tag.startswith('V'):
+        return 'v'  # Verb
+    elif tag.startswith('J'):
+        return 'a'  # Adjective
+    elif tag.startswith('R'):
+        return 'r'  # Adverb
+    return None
+
+class WordnetDefinition:
+    def __init__(self, nlp):
+        Token.set_extension('definition', default=None, force=True)
+
+    def __call__(self, doc):
+        for token in doc:
+            wn_pos = penn_to_wordnet(token.tag_)
+            if wn_pos is None:
+                continue
+            synsets = wn.synsets(token.lemma_, wn_pos)
+            if synsets:
+                synset = synsets[0]
+                token._.definition = synset.definition(lang="eng")
+        return doc
+
+@Language.factory("wordnet_definition")
+def create_wordnet_definition_component(nlp, name):
+    return WordnetDefinition(nlp)
+
+nlp.add_pipe("wordnet_definition", last=True)
+doc = nlp("Paris is the awesome capital of France.")
+for token in doc:
+    print(f"Token: {token.lemma_}\nDefinition: {token._.definition}\n")
+```
+La differenza tra un attributo definito tramite _getter_ e un componente esplicito della pipeline risiede nel momento di esecuzione: il getter è *lazy* e ricalcola il valore ogni volta che vi si accede; il componente di pipeline è *eager*, calcola tutto durante la chiamata `nlp(text)` ed è preferibile quando il dato viene letto frequentemente, con l'ulteriore vantaggio di poter essere parallelizzato.
+
+
+
