@@ -3731,3 +3731,126 @@ dove $L_("NOW")$ è la lista degli item raccomandati ora e $L_("PREVIOUS")$ è l
 - *Novelty*: misura quanto le raccomandazioni possano essere pecepite come nuove dagli utenti, definita come il rapporto tra il numero di item rilevanti e sconosciuti raccomandati e il numero di item rilevanti raccomandati, e ritenuta difficile da misurare. Esistono anche due approssimazioni: una *distance based* (Novelty $approx$ Diversity, poichè raccomdanzioni diverse aumentano la probabilità di raccomandazioni nuove) e una *discovery based* (Novelty $approx 1 backslash$ Popularity, dove l'impopolarità corrisponde alla novità sull'intero insieme di utenti e $"Popularity"(i)$ è la percentuale di utenti che hanno valutato l'item $i$): $ "novelty" = (sum_(i in "hits") log_2(1 backslash "popularity"(i)))/(hash "hits") $
 - *Serendipity*: raccomandazioni inaspettate, sorprendenti e interessanti che l'utente non avrebbe altrimenti scoperto, dove le raccomandazioni inaspettate sono intese come differenza tra il numero di raccomandazioni dell'algoritmo testato e quelle di un algoritmo \"ovvio\", collocandosi all'intersezione tra rilevanza e novità.
 - *Stability and Consistency*: la *stability* è il grado di cambiamento nelle valutazioni predette quando il profilo dell'utente viene esteso con nuove valutazioni stimate, misurabile tramite _mean absolute shift (MAS)_ o _root mean squared shift (RMSS)_, mentre la *consistency* è il grado di cambiamento nella lista raccomandata quando il profilo dell'utente viene esteso con nuovi item raccomandati ed è posta in realzione all _temporal diversity_ #figure(image("images/stability.png", width: 70%))
+
+= Approfondimento laboratorio
+== Apache Lucene
+Apache Lucene non è un motore di ricerca completo, ma una libreria inm Java per indicizzazione e ricerca full-text. Nel suo ciclo di vita, i concetti teorici diventano classi del package `org.apache.lucene`: un `Document` raccoglie `Field` (nome, tipo e valore), dove il flag di memorizzazione decide se il contenuto originale resta recuperabile insieme ai risultati senza impedire la ricerca sul campo. \
+In scrittura si apre una directory su disco (`FSDirectory`), si configura `IndexWriterConfig` con modalità di apertura (`CREATE, APPEND, CREATE_OR_APPEND`) e analizzatore, poi si inseriscono documenti tramite `IndexWriter` con commit e chiusura; in lettura `DirectoryReader / IndexReader` espone lo stato dell'indice, come il numero di documenti attivi. Per i campi si distinguono `TextField` (analizzato), `StringField` (indicizzato tal quale), campi binari e numerici, oltre a `FieldType` per configurazioni su misura.
+```java
+// Apertura directory dell'indice su file system
+FSDirectory fsdir = FSDirectory.open(new File("./resources/documenti_news").toPath());
+
+// Configurazione IndexWriter (CREATE sovrascrive, APPEND accoda)
+IndexWriterConfig iwc = new IndexWriterConfig(new StandardAnalyzer());
+iwc.setOpenMode(IndexWriterConfig.OpenMode.CREATE);
+IndexWriter writer = new IndexWriter(fsdir, iwc);
+
+// Creazione del documento e aggiunta dei campi
+Document doc = new Document();
+doc.add(new TextField("super_name", "Spider-Man", Field.Store.NO));
+doc.add(new TextField("name", "Peter Parker", Field.Store.NO));
+doc.add(new TextField("category", "superhero", Field.Store.NO));
+doc.add(new TextField("powers", "agility, spider-sense", Field.Store.NO));
+
+writer.addDocument(doc);
+writer.close();
+
+// Verifica del numero di documenti attivi nell'indice
+IndexReader reader = DirectoryReader.open(fsdir);
+int numDocs = reader.numDocs();
+System.out.println("Numero di documenti nell'indice: " + numDocs);```
+Per aggiungere più documenti atomicamente in un solo blocco si usa `addDocuments(Iterable<...>)` seguito da `writer.commit()`, come mostrato nel seguente codice:
+```java
+List<Document> docs = new ArrayList<>();
+Document doc1 = new Document();
+doc1.add(new TextField("title", "Alice in Wonderland", Field.Store.YES));
+doc1.add(new TextField("content", "A girl falls into a rabbit hole.", Field.Store.YES));
+docs.add(doc1);
+
+writer.addDocuments(docs);
+writer.commit();
+```
+Sul piano del ranking, Lucene adotta il modello vettoriale e calcola la rilevanza con Okapi BM25 che perfeziona TF-IDF introducendo due parametri.
++ Il parametro $k_i$ controlla la saturazione della frequenza (con valore predefinito di 1.2 in Lucene)
++ Il parametro $b$ regola la normalizzazione rispetto alla lunghezza media del documento per evitare che testi molto lunghi prevalgano solo per estensione.
+$
+"Score"(D, Q) = sum_(i in Q) "IDF"(q_i) dot ("tf"(q_i, D) dot (k_1 +  1)) / ("tf"(q_i, D) + k_1 dot (1 - b + b dot abs(D) / "avgdl"))
+$
+La ricerca si appoggia a `IndexSearcher` e a parser come `QueryParser` (con sintassi `campo:valore` e campo di default) restituendo `TopDocs`. Prima dell'indice e della query interviene l'analisi testuale: un `Analyzer` combina un `Tokenizer` (che spezza il testo in `TokenStream`) e una sequenza di `ToklenFilter` (minuscole, stopword, lunghezza, stemming come Porter), con varianti pronte (`Keyword, WhiteSpace, Simple, Stop, Standard`) e la possibilità di estendere `Analyzer` per l'italiano.
+
+```java
+IndexSearcher searcher = new IndexSearcher(DirectoryReader.open(fsdir));
+QueryParser qp = new QueryParser("name", new StandardAnalyzer());
+Query q = qp.parse("parker");
+TopDocs topdocs = searcher.search(q, 10);
+System.out.println("Found " + topdocs.totalHits.value + " document(s).");
+```
+Per interrogare più campi in parallelo si utilizza `MultiFieldQueryParser`, che espande la query in una disgiunzione su tutti i campi indicati (concettualmente `name:parker OR category:parker OR powers:parker`):
+```java
+String[] fields = {"name", "category", "powers"};
+MultiFieldQueryParser parser = new MultiFieldQueryParser(fields, analyzer);
+Query query = parser.parse("parker");
+TopDocs results = searcher.search(query, 10);
+```
+Tra i tokenizer si distinguono `StandardTokenizer, WhiteSpaceTokenizer` e `LetterTokenizer`; tr ai filtri `LowerCaseFilter, StopFilter, LengthFilter` e `PorterStemFilter`.
+```java
+public static List<String> getTokens(Reader reader, Analyzer analyzer) throws IOException {
+    List<String> tokens = new ArrayList<>();
+    TokenStream tokenStream = analyzer.tokenStream("text", reader);
+    tokenStream.reset();
+    CharTermAttribute cattr = tokenStream.addAttribute(CharTermAttribute.class);
+    while (tokenStream.incrementToken()) {
+        tokens.add(cattr.toString());
+    }
+    tokenStream.end();
+    return tokens;
+}
+```
+Oltre alle stringhe parsate, Lucene permette di comporre query a codice con `BooleanQuery.Builder` e `TermQuery`, legando le clausole con `SHOULD` (logica `OR`) e `MUST` (logica `AND`).
+```java
+FSDirectory fsdir = FSDirectory.open(new File("./resources/alice").toPath());
+IndexSearcher searcher = new IndexSearcher(DirectoryReader.open(fsdir));
+
+BooleanQuery.Builder qb = new BooleanQuery.Builder();
+qb.add(new TermQuery(new Term("chapter", "rabbit")), BooleanClause.Occur.SHOULD);
+qb.add(new TermQuery(new Term("chapter_text", "alice")), BooleanClause.Occur.SHOULD);
+Query q = qb.build();
+
+TopDocs topdocs = searcher.search(q, 10);
+System.out.println("Found " + topdocs.totalHits.value + " document(s).");
+```
+La sintassi di ricerca di `QueryParser` supporta wildcard (`tes*`, `te?t`, `te*t`), fuzzy search basate sulla distanza di Levenshtein, range search inclusivi o esclusivi (`mod_date:[20020101 TO 20030101`), proximity search sulle frasi (`"jakarta apache"~10`), boosting dei termini (`jakarta^4 apache`), opearatori booleani, operatori di obbligo e probizione (`+`/`-`) ed escape dei caratteri speciali con `\`.
+Per la manutenzione dell'indice, IndexWriter espone `deleteDocuments(Term...), deleteDocuments(Query...), updateDocument(Term, doc)` e `updateDocuments(Term, docs)` (l'aggiornamento cancella e reinserisce atomicamente). Va ricordato che la cancellazione non recupera immediatamente lo spazio occupato su disco. \
+Quando servono informazioni a grana fine, per highlighting, feedback, clustering o confronto tra documenti, entrano in gioco le Posting API e i Term Vectors: si abilita la memorizzazione di vettori, posizioni e offset su un `FieldType` in fase di indicizzazione, poi in lettura si risale da `IndexReader.getTermVectors` a `Fields`, `Terms`, `TermsEnum` e `PostingsEnum` per leggere frequenze, posizioni e offset iniziali/finali.
+```java
+FieldType ft = new FieldType(TextField.TYPE_NOT_STORED);
+ft.setTokenized(true);
+ft.setStoreTermVectors(true);
+ft.setStoreTermVectorPositions(true);
+ft.setStoreTermVectorOffsets(true);
+// opzionale: ft.setStoreTermVectorPayloads(true);
+
+Document doc1 = new Document();
+doc1.add(new StringField("id", "1", Field.Store.YES));
+doc1.add(new Field("text", new FileReader("./resources/text/es1.txt"), ft));
+writer.addDocument(doc1);
+
+Fields fields = ireader.getTermVectors(docid);
+for (String field : fields) {
+    Terms terms = fields.terms(field);
+    TermsEnum termsEnum = terms.iterator();
+    BytesRef term;
+    while ((term = termsEnum.next()) != null) {
+        System.out.print(term.utf8ToString());
+        PostingsEnum postings = termsEnum.postings(null, PostingsEnum.ALL);
+        while (postings.nextDoc() != DocIdSetIterator.NO_MORE_DOCS) {
+            System.out.println(":" + postings.freq());
+            for (int i = 0; i < postings.freq(); i++) {
+                int position = postings.nextPosition();
+                System.out.println("\t" + position + "\t{"
+                    + postings.startOffset() + ", " + postings.endOffset() + "}");
+            }
+        }
+    }
+}
+```
